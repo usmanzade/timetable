@@ -89,7 +89,8 @@ jobs:
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber
           else
-            gh release create "$TAG" "$APK" --target "$GITHUB_SHA" --title "Timetable $VERSION ($CODE)" --generate-notes
+            awk -v section="## $VERSION" '/^## /{ found = ($0 == section); next } found' CHANGELOG.md > notes.md
+            gh release create "$TAG" "$APK" --target "$GITHUB_SHA" --title "Timetable $VERSION ($CODE)" --notes-file notes.md
           fi
 
   automerge:
