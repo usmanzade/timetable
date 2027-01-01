@@ -2,6 +2,7 @@ package com.usmanzade.timetable.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.builtins.ListSerializer
@@ -44,22 +45,22 @@ class Settings(context: Context) {
 
     fun setActive(key: String?) {
         _activeKey.value = key
-        sp.edit().putString(KEY_ACTIVE, key).apply()
+        sp.edit { putString(KEY_ACTIVE, key) }
     }
 
     fun activeSubject(): Subject? = _favorites.value.firstOrNull { it.key == _activeKey.value }
 
     private val _theme = MutableStateFlow(sp.getInt(KEY_THEME, 0))
     val theme: StateFlow<Int> = _theme
-    fun setTheme(v: Int) { _theme.value = v; sp.edit().putInt(KEY_THEME, v).apply() }
+    fun setTheme(v: Int) { _theme.value = v; sp.edit { putInt(KEY_THEME, v) } }
 
     private val _monet = MutableStateFlow(sp.getBoolean(KEY_MONET, false))
     val monet: StateFlow<Boolean> = _monet
-    fun setMonet(v: Boolean) { _monet.value = v; sp.edit().putBoolean(KEY_MONET, v).apply() }
+    fun setMonet(v: Boolean) { _monet.value = v; sp.edit { putBoolean(KEY_MONET, v) } }
 
     private val _language = MutableStateFlow(sp.getInt(KEY_LANG, 1))
     val language: StateFlow<Int> = _language
-    fun setLanguage(v: Int) { _language.value = v; sp.edit().putInt(KEY_LANG, v).apply() }
+    fun setLanguage(v: Int) { _language.value = v; sp.edit { putInt(KEY_LANG, v) } }
 
     fun isRussian(): Boolean = when (_language.value) {
         1 -> true
@@ -69,14 +70,14 @@ class Settings(context: Context) {
 
     private val _mode = MutableStateFlow(CalendarMode.entries[sp.getInt(KEY_MODE, CalendarMode.MONTH.ordinal)])
     val calendarMode: StateFlow<CalendarMode> = _mode
-    fun setCalendarMode(m: CalendarMode) { _mode.value = m; sp.edit().putInt(KEY_MODE, m.ordinal).apply() }
+    fun setCalendarMode(m: CalendarMode) { _mode.value = m; sp.edit { putInt(KEY_MODE, m.ordinal) } }
 
     private val _typeColors = MutableStateFlow(readTypeColors())
     val typeColors: StateFlow<Map<LessonCategory, Int>> = _typeColors
 
     private val _customColors = MutableStateFlow(sp.getBoolean(KEY_CUSTOM_COLORS, false))
     val customColors: StateFlow<Boolean> = _customColors
-    fun setCustomColors(v: Boolean) { _customColors.value = v; sp.edit().putBoolean(KEY_CUSTOM_COLORS, v).apply() }
+    fun setCustomColors(v: Boolean) { _customColors.value = v; sp.edit { putBoolean(KEY_CUSTOM_COLORS, v) } }
 
     fun colorFor(c: LessonCategory): Int =
         if (_customColors.value) _typeColors.value[c] ?: c.defaultColor.toInt() else c.defaultColor.toInt()
@@ -92,7 +93,7 @@ class Settings(context: Context) {
     }
 
     private fun saveTypeColors() {
-        sp.edit().putString(KEY_TYPE_COLORS, _typeColors.value.entries.joinToString(";") { "${it.key.name}=${it.value}" }).apply()
+        sp.edit { putString(KEY_TYPE_COLORS, _typeColors.value.entries.joinToString(";") { "${it.key.name}=${it.value}" }) }
     }
 
     private fun readTypeColors(): Map<LessonCategory, Int> =
@@ -105,11 +106,11 @@ class Settings(context: Context) {
 
     private val _notify = MutableStateFlow(sp.getBoolean(KEY_NOTIFY, true))
     val notifyEnabled: StateFlow<Boolean> = _notify
-    fun setNotifyEnabled(v: Boolean) { _notify.value = v; sp.edit().putBoolean(KEY_NOTIFY, v).apply() }
+    fun setNotifyEnabled(v: Boolean) { _notify.value = v; sp.edit { putBoolean(KEY_NOTIFY, v) } }
 
     private val _interval = MutableStateFlow(sp.getInt(KEY_INTERVAL, 60))
     val intervalMinutes: StateFlow<Int> = _interval
-    fun setInterval(v: Int) { _interval.value = v; sp.edit().putInt(KEY_INTERVAL, v).apply() }
+    fun setInterval(v: Int) { _interval.value = v; sp.edit { putInt(KEY_INTERVAL, v) } }
 
     private val _types = MutableStateFlow(
         sp.getStringSet(KEY_TYPES, null)?.mapNotNull { runCatching { ChangeType.valueOf(it) }.getOrNull() }?.toSet()
@@ -118,7 +119,7 @@ class Settings(context: Context) {
     val enabledTypes: StateFlow<Set<ChangeType>> = _types
     fun setTypeEnabled(t: ChangeType, on: Boolean) {
         _types.value = if (on) _types.value + t else _types.value - t
-        sp.edit().putStringSet(KEY_TYPES, _types.value.map { it.name }.toSet()).apply()
+        sp.edit { putStringSet(KEY_TYPES, _types.value.map { it.name }.toSet()) }
     }
 
     private val _changes = MutableStateFlow(readList(KEY_CHANGES, ChangeRecord.serializer()))
@@ -146,7 +147,7 @@ class Settings(context: Context) {
             .getOrDefault(emptyList())
 
     private fun <T> writeList(key: String, ser: kotlinx.serialization.KSerializer<T>, list: List<T>) {
-        sp.edit().putString(key, json.encodeToString(ListSerializer(ser), list)).apply()
+        sp.edit { putString(key, json.encodeToString(ListSerializer(ser), list)) }
     }
 
     private companion object {
