@@ -62,6 +62,8 @@ import top.yukonga.miuix.kmp.icon.extended.Alarm
 import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+private val CARD_PADDING = PaddingValues(16.dp)
+
 @Composable
 fun NotificationsScreen(bottomInset: Dp) {
     val tr = LocalTr.current
@@ -106,7 +108,7 @@ fun NotificationsScreen(bottomInset: Dp) {
         LazyColumn(contentPadding = PaddingValues(top = 4.dp, bottom = bottomInset + 12.dp)) {
             if (!granted) {
                 item(key = "permission") {
-                    Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp), cornerRadius = 18.dp) {
+                    Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp), cornerRadius = 18.dp, insideMargin = CARD_PADDING) {
                         Text(
                             tr("Разрешите уведомления, чтобы узнавать об изменениях в расписании.", "Allow notifications to be told about timetable changes."),
                             fontSize = 14.sp,
@@ -160,7 +162,7 @@ fun NotificationsScreen(bottomInset: Dp) {
                     ChangeType.LOCATION -> MiuixTheme.colorScheme.primary
                     ChangeType.EDUCATOR -> Purple
                 }
-                Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp), cornerRadius = 18.dp) {
+                Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp), cornerRadius = 18.dp, insideMargin = CARD_PADDING) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Chip(c.type.label(tr), color)
                         Spacer(Modifier.weight(1f))

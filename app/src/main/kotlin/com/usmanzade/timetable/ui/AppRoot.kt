@@ -18,6 +18,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -331,7 +332,7 @@ private fun OverlayPage(content: @Composable () -> Unit) {
 @Composable
 private fun ResolvingIndicator(visible: Boolean, modifier: Modifier = Modifier) {
     AnimatedVisibility(visible = visible, modifier = modifier, enter = fadeIn(), exit = fadeOut()) {
-        Card(cornerRadius = 20.dp) {
+        Card(cornerRadius = 20.dp, insideMargin = PaddingValues(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 InfiniteProgressIndicator(color = MiuixTheme.colorScheme.primary)
                 Text(LocalTr.current("Ищем преподавателя…", "Looking for the educator…"))
