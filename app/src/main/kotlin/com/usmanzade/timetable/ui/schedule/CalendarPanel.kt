@@ -29,6 +29,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -50,9 +51,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.usmanzade.timetable.Graph
 import com.usmanzade.timetable.classCount
 import com.usmanzade.timetable.data.CalendarMode
+import com.usmanzade.timetable.data.Semester
 import com.usmanzade.timetable.data.SpbuTime
+import com.usmanzade.timetable.data.WeekParity
 import com.usmanzade.timetable.data.weekMonday
 import com.usmanzade.timetable.locale
 import com.usmanzade.timetable.ui.LocalTr
@@ -153,7 +157,7 @@ fun CalendarPanel(
 
     Column(modifier.padding(horizontal = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f).padding(start = 4.dp)) {
+            Column(Modifier.weight(1f).padding(start = 4.dp)) {
                 AnimatedContent(
                     targetState = header,
                     transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(120)) },
@@ -161,6 +165,7 @@ fun CalendarPanel(
                 ) { text ->
                     Text(text = text, style = MiuixTheme.textStyles.title4, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
+                WeekParityLabel(selected)
             }
             IconButton(onClick = { shift(-1) }) {
                 Icon(MiuixIcons.ChevronBackward, contentDescription = tr("Назад", "Previous"), tint = MiuixTheme.colorScheme.onSurface)
@@ -215,6 +220,18 @@ fun CalendarPanel(
             }
         }
     }
+}
+
+@Composable
+private fun WeekParityLabel(date: LocalDate) {
+    val tr = LocalTr.current
+    val parity by Graph.settings.weekParity.collectAsState()
+    if (parity == WeekParity.HIDDEN) return
+    Text(
+        text = if (Semester.of(date).isEvenWeek(date, parity)) tr("Чётная неделя", "Even week") else tr("Нечётная неделя", "Odd week"),
+        fontSize = 12.sp,
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+    )
 }
 
 @Composable

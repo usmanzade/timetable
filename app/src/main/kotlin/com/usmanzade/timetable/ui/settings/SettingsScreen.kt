@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import com.usmanzade.timetable.Graph
 import com.usmanzade.timetable.data.ChangeType
 import com.usmanzade.timetable.data.LessonCategory
+import com.usmanzade.timetable.data.WeekParity
 import com.usmanzade.timetable.label
 import com.usmanzade.timetable.ui.Links
 import com.usmanzade.timetable.ui.LocalTr
@@ -65,6 +66,7 @@ fun SettingsScreen(bottomInset: Dp) {
     val typeColors by s.typeColors.collectAsState()
     val notify by s.notifyEnabled.collectAsState()
     val interval by s.intervalMinutes.collectAsState()
+    val weekParity by s.weekParity.collectAsState()
     val types by s.enabledTypes.collectAsState()
 
     var editFor by remember { mutableStateOf<LessonCategory?>(null) }
@@ -100,6 +102,17 @@ fun SettingsScreen(bottomInset: Dp) {
                             onCheckedChange = { s.setMonet(it) },
                         )
                     }
+                    OverlayDropdownPreference(
+                        title = tr("Чётность недели", "Week parity"),
+                        summary = tr("Считается от начала семестра", "Counted from the start of the semester"),
+                        items = listOf(
+                            tr("Не показывать", "Hide"),
+                            tr("Первая нечётная", "First is odd"),
+                            tr("Первая чётная", "First is even"),
+                        ),
+                        selectedIndex = weekParity.ordinal,
+                        onSelectedIndexChange = { s.setWeekParity(WeekParity.entries[it]) },
+                    )
                     SwitchPreference(
                         title = tr("Цвета занятий", "Class colors"),
                         summary = tr("Свой цвет для каждого вида занятий", "Your own color for each class type"),

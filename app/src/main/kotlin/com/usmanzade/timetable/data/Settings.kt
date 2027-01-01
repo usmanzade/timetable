@@ -72,6 +72,13 @@ class Settings(context: Context) {
     val calendarMode: StateFlow<CalendarMode> = _mode
     fun setCalendarMode(m: CalendarMode) { _mode.value = m; sp.edit { putInt(KEY_MODE, m.ordinal) } }
 
+    private val _weekParity = MutableStateFlow(WeekParity.entries.getOrElse(sp.getInt(KEY_WEEK_PARITY, 0)) { WeekParity.HIDDEN })
+    val weekParity: StateFlow<WeekParity> = _weekParity
+    fun setWeekParity(parity: WeekParity) {
+        _weekParity.value = parity
+        sp.edit { putInt(KEY_WEEK_PARITY, parity.ordinal) }
+    }
+
     private val _typeColors = MutableStateFlow(readTypeColors())
     val typeColors: StateFlow<Map<LessonCategory, Int>> = _typeColors
 
@@ -157,6 +164,7 @@ class Settings(context: Context) {
         const val KEY_MONET = "monet"
         const val KEY_LANG = "lang"
         const val KEY_MODE = "mode"
+        const val KEY_WEEK_PARITY = "week_parity"
         const val KEY_NOTIFY = "notify"
         const val KEY_INTERVAL = "interval"
         const val KEY_TYPES = "types"
