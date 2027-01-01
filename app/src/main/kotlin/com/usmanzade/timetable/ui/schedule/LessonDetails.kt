@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.usmanzade.timetable.data.Lesson
+import com.usmanzade.timetable.data.LessonNote
 import com.usmanzade.timetable.locale
 import com.usmanzade.timetable.ui.Chip
 import com.usmanzade.timetable.ui.LocalEducatorNav
@@ -40,7 +41,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun LessonDetailsDialog(show: Boolean, lesson: Lesson?, onDismiss: () -> Unit) {
+fun LessonDetailsDialog(show: Boolean, lesson: Lesson?, note: LessonNote?, onEditNote: () -> Unit, onDismiss: () -> Unit) {
     val tr = LocalTr.current
     val context = LocalContext.current
     val nav = LocalEducatorNav.current
@@ -91,6 +92,13 @@ fun LessonDetailsDialog(show: Boolean, lesson: Lesson?, onDismiss: () -> Unit) {
             }
 
             if (l.groups.isNotBlank()) InfoRow(tr("Группы", "Groups"), l.groups)
+            Section(tr("Заметка", "Note")) {
+                note?.let { ValueText(it.text) }
+                LinkText(if (note == null) tr("Добавить", "Add") else tr("Изменить", "Edit")) {
+                    onDismiss()
+                    onEditNote()
+                }
+            }
             Spacer(Modifier.height(14.dp))
             Button(
                 onClick = onDismiss,

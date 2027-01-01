@@ -16,7 +16,7 @@ import java.io.IOException
 import java.time.LocalDate
 
 @Stable
-class ScheduleHolder(private val subject: Subject) {
+class ScheduleHolder(val subject: Subject) {
     private val weeks = mutableStateMapOf<LocalDate, Map<LocalDate, List<Lesson>>>()
     private var activeRequests by mutableIntStateOf(0)
 

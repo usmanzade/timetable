@@ -51,6 +51,8 @@ private val HM = DateTimeFormatter.ofPattern("HH:mm")
 private const val STAGGER_MS = 70
 private const val MAX_STAGGER_MS = 350
 
+enum class NoteMark { NONE, NOTE, DEADLINE }
+
 val LocalEntrance = compositionLocalOf { 0 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -59,6 +61,7 @@ fun LessonCard(
     lesson: Lesson,
     index: Int,
     running: Boolean,
+    note: NoteMark,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -145,6 +148,11 @@ fun LessonCard(
                 ) {
                     lesson.type?.let { Chip(it.replaceFirstChar { c -> c.uppercase() }, accent) }
                     if (running) Chip(tr("Идёт сейчас", "In progress"), Green)
+                    when (note) {
+                        NoteMark.NONE -> Unit
+                        NoteMark.NOTE -> Chip(tr("Заметка", "Note"), colors.primary)
+                        NoteMark.DEADLINE -> Chip(tr("Дедлайн", "Deadline"), Orange)
+                    }
                     if (lesson.cancelled) Chip(tr("Отменено", "Cancelled"), Red)
                     if (lesson.timeChanged || lesson.locationChanged || lesson.educatorChanged) {
                         Chip(tr("Есть изменения", "Changed"), Orange)

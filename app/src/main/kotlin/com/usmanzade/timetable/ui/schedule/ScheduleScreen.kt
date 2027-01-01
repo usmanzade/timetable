@@ -73,6 +73,7 @@ import com.usmanzade.timetable.classCount
 import com.usmanzade.timetable.data.Agenda
 import com.usmanzade.timetable.data.CalendarMode
 import com.usmanzade.timetable.data.Lesson
+import com.usmanzade.timetable.data.LessonNote
 import com.usmanzade.timetable.data.ScheduleText
 import com.usmanzade.timetable.data.SpbuTime
 import com.usmanzade.timetable.data.Subject
@@ -83,6 +84,7 @@ import com.usmanzade.timetable.ui.LocalTr
 import com.usmanzade.timetable.ui.SubjectTool
 import com.usmanzade.timetable.ui.isTablet
 import com.usmanzade.timetable.ui.isTwoPane
+import com.usmanzade.timetable.ui.notes.NoteDialog
 import com.usmanzade.timetable.ui.shareText
 import com.usmanzade.timetable.work.Scheduler
 import java.time.LocalDate
@@ -197,6 +199,7 @@ private fun scheduleActions(
     return listOf(
         DropdownItem(tr("Поиск", "Search"), onClick = { onOpenPage(SubjectTool.SEARCH) }),
         DropdownItem(tr("Сессия", "Exams"), onClick = { onOpenPage(SubjectTool.EXAMS) }),
+        DropdownItem(tr("Заметки и дедлайны", "Notes and deadlines"), onClick = { onOpenPage(SubjectTool.NOTES) }),
         DropdownItem(tr("Поделиться днём", "Share day"), enabled = loaded, onClick = { share(listOf(date)) }),
         DropdownItem(tr("Поделиться неделей", "Share week"), enabled = loaded, onClick = { share(date.weekDays()) }),
         DropdownItem(
@@ -268,6 +271,7 @@ fun ColumnScope.ScheduleBody(
     val collapse = rememberSaveable(saver = CollapseState.saver) { CollapseState() }
     var detail by remember { mutableStateOf<Lesson?>(null) }
     var detailShown by remember { mutableStateOf(false) }
+    var noteShown by remember { mutableStateOf(false) }
 
     val twoPane = isTwoPane()
     val needed = remember(selectedDate, mode, twoPane) {
@@ -377,7 +381,15 @@ fun ColumnScope.ScheduleBody(
         }
     }
 
-    LessonDetailsDialog(show = detailShown, lesson = detail, onDismiss = { detailShown = false })
+    val notes by settings.notes.collectAsState()
+    LessonDetailsDialog(
+        show = detailShown,
+        lesson = detail,
+        note = detail?.let { lesson -> notes.firstOrNull { it.isAbout(holder.subject, lesson) } },
+        onEditNote = { noteShown = true },
+        onDismiss = { detailShown = false },
+    )
+    NoteDialog(show = noteShown, subject = holder.subject, lesson = detail, onDismiss = { noteShown = false })
 }
 
 @Composable
@@ -516,6 +528,7 @@ private fun DayLessons(
 ) {
     val tr = LocalTr.current
     val lessons = holder.lessonsOn(date)
+    val notes by Graph.settings.notes.collectAsState()
     val next by remember(holder, date, now) {
         derivedStateOf {
             if (date == now.value.toLocalDate()) Agenda.next(holder.lessonsFrom(date), now.value) else null
@@ -566,10 +579,16 @@ private fun DayLessons(
             val running by remember(lesson, now) { derivedStateOf { lesson.isRunning(now.value) } }
             Column {
                 gaps[lesson]?.let { GapLabel(it) }
-                LessonCard(lesson, index = i, running = running, onClick = { onLessonClick(lesson) })
+                LessonCard(lesson, index = i, running = running, note = noteMark(notes, holder.subject, lesson), onClick = { onLessonClick(lesson) })
             }
         }
     }
+}
+
+private fun noteMark(notes: List<LessonNote>, subject: Subject, lesson: Lesson): NoteMark = when {
+    notes.any { it.isDueAt(subject, lesson) } -> NoteMark.DEADLINE
+    notes.any { it.isAbout(subject, lesson) } -> NoteMark.NOTE
+    else -> NoteMark.NONE
 }
 
 @Composable

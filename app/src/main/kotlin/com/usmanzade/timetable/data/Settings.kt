@@ -173,6 +173,21 @@ class Settings(context: Context) {
         writeList(KEY_CHANGES, ChangeRecord.serializer(), _changes.value)
     }
 
+    private val _notes = MutableStateFlow(readList(KEY_NOTES, LessonNote.serializer()))
+    val notes: StateFlow<List<LessonNote>> = _notes
+
+    fun saveNote(note: LessonNote) {
+        val others = _notes.value.filterNot { it.id == note.id }
+        writeNotes(if (note.text.isBlank()) others else others + note)
+    }
+
+    fun deleteNote(id: String) = writeNotes(_notes.value.filterNot { it.id == id })
+
+    private fun writeNotes(notes: List<LessonNote>) {
+        _notes.value = notes
+        writeList(KEY_NOTES, LessonNote.serializer(), notes)
+    }
+
     fun clearChanges() {
         _changes.value = emptyList()
         writeList(KEY_CHANGES, ChangeRecord.serializer(), _changes.value)
@@ -204,6 +219,7 @@ class Settings(context: Context) {
         const val DEFAULT_QUIET_TO = 7
         const val KEY_INTERVAL = "interval"
         const val KEY_TYPES = "types"
+        const val KEY_NOTES = "notes"
         const val KEY_CHANGES = "changes"
         const val KEY_TYPE_COLORS = "type_colors"
         const val KEY_CUSTOM_COLORS = "custom_colors"

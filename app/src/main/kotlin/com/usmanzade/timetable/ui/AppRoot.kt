@@ -66,6 +66,7 @@ import com.usmanzade.timetable.data.SpbuTime
 import com.usmanzade.timetable.data.Subject
 import com.usmanzade.timetable.ui.add.AddSubjectScreen
 import com.usmanzade.timetable.ui.favorites.FavoritesScreen
+import com.usmanzade.timetable.ui.notes.NotesScreen
 import com.usmanzade.timetable.ui.notifications.NotificationsScreen
 import com.usmanzade.timetable.ui.schedule.EducatorPreviewScreen
 import com.usmanzade.timetable.ui.schedule.ScheduleScreen
@@ -99,7 +100,7 @@ import top.yukonga.miuix.kmp.theme.ThemeController
 
 enum class AppTab { SCHEDULE, FAVORITES, NOTIFICATIONS, SETTINGS }
 
-enum class SubjectTool { SEARCH, EXAMS }
+enum class SubjectTool { SEARCH, EXAMS, NOTES }
 
 data class NavItem(val icon: ImageVector, val iconSelected: ImageVector, val label: String)
 
@@ -367,6 +368,10 @@ private fun ToolPages(tool: SubjectTool?, bottomInset: Dp, onClose: () -> Unit, 
                     when (shown) {
                         SubjectTool.SEARCH -> SearchScreen(subject, bottomInset, onClose, onPickDate)
                         SubjectTool.EXAMS -> ExamsScreen(subject, bottomInset, onClose, onPickDate)
+                        SubjectTool.NOTES -> NotesScreen(bottomInset, onClose) { note ->
+                            if (favorites.any { it.key == note.subjectKey }) Graph.settings.setActive(note.subjectKey)
+                            onPickDate(note.lessonDate)
+                        }
                     }
                 }
             }
