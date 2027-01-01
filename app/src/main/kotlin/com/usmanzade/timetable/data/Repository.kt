@@ -1,55 +1,119 @@
 package com.usmanzade.timetable.data
 
-import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 
-class Repository(context: Context) {
-    private val dir = File(context.filesDir, "week-cache").apply { mkdirs() }
-    private val json = Json { ignoreUnknownKeys = true }
-    private val mem = ConcurrentHashMap<String, List<Lesson>>()
-    private val ser = ListSerializer(Lesson.serializer())
+class Repository(filesDir: File) {
+    private val cache = WeekStore(File(filesDir, "week-cache"))
+    private val baselines = WeekStore(File(filesDir, "week-baseline"))
 
-    private fun file(s: Subject, monday: LocalDate) = File(dir, "${s.key}_$monday.json")
+    fun cached(subject: Subject, monday: LocalDate): List<Lesson>? = cache.read(subject, monday)
 
-    fun cached(s: Subject, monday: LocalDate): List<Lesson>? {
-        val k = "${s.key}_$monday"
-        mem[k]?.let { return it }
-        val f = file(s, monday)
-        if (!f.exists()) return null
-        return runCatching { json.decodeFromString(ser, f.readText()) }.getOrNull()?.also { mem[k] = it }
+    fun ageMillis(subject: Subject, monday: LocalDate): Long = cache.ageMillis(subject, monday)
+
+    suspend fun fetchWeeks(subject: Subject, mondays: Collection<LocalDate>): Map<LocalDate, List<Lesson>> {
+        val byWeek = SpbuApi.events(subject, mondays.min(), mondays.max().plusDays(LAST_DAY_OFFSET))
+            .groupBy { it.date.weekMonday() }
+        return withContext(Dispatchers.IO) {
+            mondays.associateWith { monday ->
+                byWeek[monday].orEmpty().also { lessons ->
+                    cache.write(subject, monday, lessons)
+                    if (!baselines.contains(subject, monday)) baselines.write(subject, monday, lessons)
+                }
+            }
+        }
     }
 
-    fun ageMillis(s: Subject, monday: LocalDate): Long {
-        val f = file(s, monday)
-        return if (f.exists()) System.currentTimeMillis() - f.lastModified() else Long.MAX_VALUE
+    fun baseline(subject: Subject, monday: LocalDate): List<Lesson>? = baselines.read(subject, monday)
+
+    fun saveBaseline(subject: Subject, monday: LocalDate, lessons: List<Lesson>) =
+        baselines.write(subject, monday, lessons)
+
+    fun resetBaselines() = baselines.clear()
+
+    fun forget(subject: Subject) {
+        cache.forget(subject)
+        baselines.forget(subject)
     }
 
-    suspend fun fetchWeek(s: Subject, monday: LocalDate): List<Lesson> {
-        val lessons = SpbuApi.events(s, monday, monday.plusDays(6)).sortedBy { it.start }
-        mem["${s.key}_$monday"] = lessons
-        if (!snapFile(s, monday).exists()) saveSnapshot(s, monday, lessons)
-        runCatching { file(s, monday).writeText(json.encodeToString(ser, lessons)) }
-        return lessons
+    fun prune() {
+        val currentWeek = SpbuTime.today().weekMonday()
+        cache.removeBefore(currentWeek.minusWeeks(KEPT_PAST_WEEKS))
+        baselines.removeBefore(currentWeek)
     }
 
-    private fun snapFile(s: Subject, monday: LocalDate) = File(dir, "snap_${s.key}_$monday.json")
+    private companion object {
+        const val LAST_DAY_OFFSET = 6L
+        const val KEPT_PAST_WEEKS = 26L
+    }
+}
 
-    fun snapshot(s: Subject, monday: LocalDate): List<Lesson>? {
-        val f = snapFile(s, monday)
-        if (!f.exists()) return null
-        return runCatching { json.decodeFromString(ser, f.readText()) }.getOrNull()
+private class WeekStore(private val dir: File) {
+    private val memory = ConcurrentHashMap<String, List<Lesson>>()
+
+    private fun key(subject: Subject, monday: LocalDate) = "${subject.key}_$monday"
+    private fun file(subject: Subject, monday: LocalDate) = File(dir, key(subject, monday) + EXTENSION)
+
+    fun contains(subject: Subject, monday: LocalDate): Boolean = file(subject, monday).exists()
+
+    fun read(subject: Subject, monday: LocalDate): List<Lesson>? {
+        val key = key(subject, monday)
+        memory[key]?.let { return it }
+        return try {
+            json.decodeFromString(serializer, file(subject, monday).readText())
+                .also { memory[key] = it }
+        } catch (_: IOException) {
+            null
+        } catch (_: SerializationException) {
+            null
+        }
     }
 
-    fun saveSnapshot(s: Subject, monday: LocalDate, lessons: List<Lesson>) {
-        runCatching { snapFile(s, monday).writeText(json.encodeToString(ser, lessons)) }
+    fun write(subject: Subject, monday: LocalDate, lessons: List<Lesson>) {
+        memory[key(subject, monday)] = lessons
+        try {
+            dir.mkdirs()
+            val draft = File.createTempFile(DRAFT_PREFIX, null, dir)
+            draft.writeText(json.encodeToString(serializer, lessons))
+            Files.move(draft.toPath(), file(subject, monday).toPath(), StandardCopyOption.REPLACE_EXISTING)
+        } catch (_: IOException) {
+            return
+        }
     }
 
-    fun forget(s: Subject) {
-        mem.keys.filter { it.startsWith(s.key + "_") }.forEach { mem.remove(it) }
-        dir.listFiles()?.filter { it.name.contains(s.key + "_") }?.forEach { it.delete() }
+    fun ageMillis(subject: Subject, monday: LocalDate): Long {
+        val modified = file(subject, monday).lastModified()
+        return if (modified == 0L) Long.MAX_VALUE else System.currentTimeMillis() - modified
+    }
+
+    fun forget(subject: Subject) = removeIf { it.startsWith("${subject.key}_") }
+
+    fun clear() = removeIf { true }
+
+    fun removeBefore(monday: LocalDate) {
+        val oldest = monday.toString()
+        removeIf { it.startsWith(LEGACY_PREFIX) || it.startsWith(DRAFT_PREFIX) || it.substringAfterLast('_') < oldest }
+    }
+
+    private fun removeIf(obsolete: (String) -> Boolean) {
+        memory.keys.removeAll(obsolete)
+        dir.listFiles()?.filter { obsolete(it.name.removeSuffix(EXTENSION)) }?.forEach { it.delete() }
+    }
+
+    private companion object {
+        const val EXTENSION = ".json"
+        const val LEGACY_PREFIX = "snap_"
+        const val DRAFT_PREFIX = "draft"
+        val json = Json { ignoreUnknownKeys = true }
+        val serializer = ListSerializer(Lesson.serializer())
     }
 }

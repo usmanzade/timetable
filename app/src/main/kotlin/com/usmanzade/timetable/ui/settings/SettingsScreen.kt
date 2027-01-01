@@ -142,6 +142,7 @@ fun SettingsScreen(bottomInset: Dp) {
                         summary = tr("Для всех групп и преподавателей из избранного", "For every favorite group and educator"),
                         checked = notify,
                         onCheckedChange = {
+                            if (it) Graph.repo.resetBaselines()
                             s.setNotifyEnabled(it)
                             Scheduler.apply(context)
                         },

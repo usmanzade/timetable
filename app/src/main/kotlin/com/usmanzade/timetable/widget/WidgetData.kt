@@ -45,7 +45,7 @@ object WidgetData {
         var lessons: List<Lesson>? = repo.cached(subject, monday)
         if (allowNetwork && (lessons == null || repo.ageMillis(subject, monday) > STALE_MS)) {
             lessons = try {
-                runBlocking { repo.fetchWeek(subject, monday) }
+                runBlocking { repo.fetchWeeks(subject, listOf(monday)).getValue(monday) }
             } catch (e: Exception) {
                 lessons
             }

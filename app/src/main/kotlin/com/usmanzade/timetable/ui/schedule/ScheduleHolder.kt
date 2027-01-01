@@ -11,64 +11,53 @@ import com.usmanzade.timetable.data.Lesson
 import com.usmanzade.timetable.data.Subject
 import com.usmanzade.timetable.data.weekMonday
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.time.LocalDate
 
 @Stable
-class ScheduleHolder(val subject: Subject?) {
-    val weeks = mutableStateMapOf<LocalDate, List<Lesson>>()
-    var loading by mutableIntStateOf(0)
-        private set
+class ScheduleHolder(private val subject: Subject) {
+    private val weeks = mutableStateMapOf<LocalDate, Map<LocalDate, List<Lesson>>>()
+    private var activeRequests by mutableIntStateOf(0)
+
+    val loading: Boolean get() = activeRequests > 0
     var offline by mutableStateOf(false)
         private set
 
-    fun lessonsOn(date: LocalDate): List<Lesson> =
-        weeks[date.weekMonday()].orEmpty()
-            .filter { it.date == date }
-            .sortedWith(compareByDescending<Lesson> { it.allDay }.thenBy { it.start })
+    fun lessonsOn(date: LocalDate): List<Lesson> = weeks[date.weekMonday()]?.get(date).orEmpty()
 
-    fun countOn(date: LocalDate): Int = weeks[date.weekMonday()].orEmpty().count { it.date == date && !it.cancelled }
+    fun countOn(date: LocalDate): Int = lessonsOn(date).count { !it.cancelled }
 
     fun isLoaded(date: LocalDate): Boolean = weeks.containsKey(date.weekMonday())
 
-    suspend fun ensure(mondays: Collection<LocalDate>, force: Boolean = false) {
-        val s = subject ?: return
+    suspend fun ensure(mondays: List<LocalDate>, force: Boolean = false) {
         val repo = Graph.repo
-
-        withContext(Dispatchers.IO) {
-            for (m in mondays) {
-                if (weeks[m] == null) repo.cached(s, m)?.let { weeks[m] = it }
+        val stale = withContext(Dispatchers.IO) {
+            mondays.filterNot(weeks::containsKey).forEach { monday ->
+                repo.cached(subject, monday)?.let { weeks[monday] = byDay(it) }
             }
+            mondays.filter { force || repo.ageMillis(subject, it) > STALE_MS }
         }
-
-        val stale = mondays.filter { force || repo.ageMillis(s, it) > STALE_MS }
-        if (stale.isEmpty()) return
-        loading += 1
+        if (stale.isEmpty()) {
+            offline = false
+            return
+        }
+        activeRequests++
         try {
-            var failed = false
-            coroutineScope {
-                stale.map { m ->
-                    async {
-                        try {
-                            weeks[m] = repo.fetchWeek(s, m)
-                        } catch (e: kotlinx.coroutines.CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            failed = true
-                        }
-                    }
-                }.awaitAll()
-            }
-            offline = failed
+            repo.fetchWeeks(subject, stale).forEach { (monday, lessons) -> weeks[monday] = byDay(lessons) }
+            offline = false
+        } catch (_: IOException) {
+            offline = true
         } finally {
-            loading -= 1
+            activeRequests--
         }
     }
 
     private companion object {
         const val STALE_MS = 15 * 60 * 1000L
+
+        val dayOrder = compareByDescending<Lesson> { it.allDay }.thenBy { it.start }
+
+        fun byDay(lessons: List<Lesson>): Map<LocalDate, List<Lesson>> = lessons.sortedWith(dayOrder).groupBy { it.date }
     }
 }

@@ -16,7 +16,7 @@ object Graph {
         if (ready) return
         val app = context.applicationContext
         settings = Settings(app)
-        repo = Repository(app)
+        repo = Repository(app.filesDir)
         ready = true
     }
 }
