@@ -6,7 +6,6 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -15,6 +14,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -25,6 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
@@ -76,7 +78,7 @@ fun GlassNavBar(
         ) {
             Box(
                 Modifier
-                    .offset(x = indicatorX)
+                    .offset { IntOffset(indicatorX.roundToPx(), 0) }
                     .size(itemW, itemH)
                     .clip(RoundedCornerShape(30.dp))
                     .background(colors.primary.copy(alpha = 0.18f)),
@@ -97,7 +99,9 @@ fun GlassNavBar(
                         Modifier
                             .size(itemW, itemH)
                             .clip(RoundedCornerShape(30.dp))
-                            .clickable(
+                            .selectable(
+                                selected = isSel,
+                                role = Role.Tab,
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                             ) { onSelect(i) },
@@ -114,7 +118,7 @@ fun GlassNavBar(
                                     scaleY = scale
                                 },
                         )
-                        if (i == 2 && unread > 0) {
+                        if (i == AppTab.NOTIFICATIONS.ordinal && unread > 0) {
                             Box(
                                 Modifier
                                     .align(Alignment.TopEnd)

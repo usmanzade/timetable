@@ -1,11 +1,9 @@
 package com.usmanzade.timetable.ui.schedule
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -17,13 +15,11 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import com.usmanzade.timetable.ui.locale
-import com.usmanzade.timetable.ui.isTwoPane
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,15 +30,23 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -50,56 +54,102 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.unit.Velocity
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.usmanzade.timetable.Graph
+import com.usmanzade.timetable.classCount
+import com.usmanzade.timetable.data.Agenda
 import com.usmanzade.timetable.data.CalendarMode
 import com.usmanzade.timetable.data.Lesson
+import com.usmanzade.timetable.data.LessonNote
+import com.usmanzade.timetable.data.ScheduleText
+import com.usmanzade.timetable.data.SpbuTime
 import com.usmanzade.timetable.data.Subject
+import com.usmanzade.timetable.data.weekDays
 import com.usmanzade.timetable.data.weekMonday
+import com.usmanzade.timetable.locale
 import com.usmanzade.timetable.ui.LocalTr
+import com.usmanzade.timetable.ui.SubjectTool
+import com.usmanzade.timetable.ui.isTablet
+import com.usmanzade.timetable.ui.isTwoPane
+import com.usmanzade.timetable.ui.notes.NoteDialog
+import com.usmanzade.timetable.ui.shareText
+import com.usmanzade.timetable.work.Scheduler
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Weeks
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.YearMonth
 
 private const val PAGE_HALF = 3650
 private const val PAGE_COUNT = PAGE_HALF * 2 + 1
+private const val CLOCK_TICK_MS = 30_000L
+private const val NEXT_LESSON_KEY = "next"
 
 @Composable
-fun ScheduleScreen(bottomInset: androidx.compose.ui.unit.Dp, onAdd: () -> Unit) {
+private fun rememberToday(): LocalDate {
+    val today by produceState(SpbuTime.today()) {
+        while (true) {
+            delay(CLOCK_TICK_MS)
+            value = SpbuTime.today()
+        }
+    }
+    return today
+}
+
+@Composable
+fun ScheduleScreen(
+    bottomInset: Dp,
+    selected: String,
+    onSelected: (String) -> Unit,
+    onAdd: () -> Unit,
+    onOpenPage: (SubjectTool) -> Unit,
+) {
     val settings = Graph.settings
     val favorites by settings.favorites.collectAsState()
     val activeKey by settings.activeKey.collectAsState()
     val subject = favorites.firstOrNull { it.key == activeKey } ?: favorites.firstOrNull()
 
     var refreshTick by remember { mutableIntStateOf(0) }
-    var selected by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
-    val today = LocalDate.now()
+    val today = rememberToday()
+    val holder = remember(subject?.key) { subject?.let(::ScheduleHolder) }
 
     Column(Modifier.fillMaxSize()) {
         ScheduleTopBar(
             showToday = selected != today.toString(),
-            onToday = { selected = today.toString() },
+            refreshing = holder?.loading == true,
+            actions = if (subject == null || holder == null) {
+                emptyList()
+            } else {
+                scheduleActions(subject, holder, LocalDate.parse(selected), onOpenPage)
+            },
+            onToday = { onSelected(today.toString()) },
             onRefresh = { refreshTick++ },
         )
-        if (subject == null) {
+        if (subject == null || holder == null) {
             EmptyWelcome(onAdd)
         } else {
             FavoriteChips(
@@ -109,9 +159,9 @@ fun ScheduleScreen(bottomInset: androidx.compose.ui.unit.Dp, onAdd: () -> Unit) 
                 onAdd = onAdd,
             )
             ScheduleBody(
-                subject = subject,
+                holder = holder,
                 selected = selected,
-                onSelected = { selected = it },
+                onSelected = onSelected,
                 refreshTick = refreshTick,
                 bottomInset = bottomInset,
             )
@@ -120,17 +170,60 @@ fun ScheduleScreen(bottomInset: androidx.compose.ui.unit.Dp, onAdd: () -> Unit) 
 }
 
 @Composable
-fun EducatorPreviewScreen(subject: Subject, onClose: () -> Unit, bottomInset: androidx.compose.ui.unit.Dp) {
+private fun scheduleActions(
+    subject: Subject,
+    holder: ScheduleHolder,
+    date: LocalDate,
+    onOpenPage: (SubjectTool) -> Unit,
+): List<DropdownItem> {
+    val tr = LocalTr.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var exporting by remember { mutableStateOf(false) }
+
+    fun addToCalendar() {
+        exporting = true
+        scope.launch {
+            try {
+                exportCalendar(context, subject, tr)
+            } finally {
+                exporting = false
+            }
+        }
+    }
+
+    fun share(dates: List<LocalDate>) =
+        shareText(context, ScheduleText.of(subject.displayName, dates, holder::lessonsOn, tr))
+
+    val loaded = holder.isLoaded(date)
+    return listOf(
+        DropdownItem(tr("Поиск", "Search"), onClick = { onOpenPage(SubjectTool.SEARCH) }),
+        DropdownItem(tr("Сессия", "Exams"), onClick = { onOpenPage(SubjectTool.EXAMS) }),
+        DropdownItem(tr("Заметки и дедлайны", "Notes and deadlines"), onClick = { onOpenPage(SubjectTool.NOTES) }),
+        DropdownItem(tr("Поделиться днём", "Share day"), enabled = loaded, onClick = { share(listOf(date)) }),
+        DropdownItem(tr("Поделиться неделей", "Share week"), enabled = loaded, onClick = { share(date.weekDays()) }),
+        DropdownItem(
+            tr("Добавить в календарь", "Add to calendar"),
+            summary = tr("Занятия до конца семестра", "Classes until the end of the semester"),
+            enabled = !exporting,
+            onClick = ::addToCalendar,
+        ),
+    )
+}
+
+@Composable
+fun EducatorPreviewScreen(subject: Subject, onClose: () -> Unit, bottomInset: Dp) {
     val tr = LocalTr.current
     val settings = Graph.settings
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val favorites by settings.favorites.collectAsState()
     val saved = favorites.firstOrNull { it.key == subject.key }
     val shown = saved ?: subject
 
     var refreshTick by remember { mutableIntStateOf(0) }
-    var selected by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
-    val today = LocalDate.now()
+    var selected by rememberSaveable { mutableStateOf(SpbuTime.today().toString()) }
+    val today = rememberToday()
+    val holder = remember(subject.key) { ScheduleHolder(subject) }
 
     Column(Modifier.fillMaxSize()) {
         PreviewTopBar(
@@ -138,6 +231,7 @@ fun EducatorPreviewScreen(subject: Subject, onClose: () -> Unit, bottomInset: an
             subtitle = tr("Преподаватель", "Educator"),
             isFavorite = saved != null,
             showToday = selected != today.toString(),
+            refreshing = holder.loading,
             onBack = onClose,
             onToday = { selected = today.toString() },
             onToggleFavorite = {
@@ -147,12 +241,12 @@ fun EducatorPreviewScreen(subject: Subject, onClose: () -> Unit, bottomInset: an
                 } else {
                     settings.addFavorite(subject, makeActive = false)
                 }
-                com.usmanzade.timetable.work.Scheduler.apply(context)
+                Scheduler.apply(context)
             },
             onRefresh = { refreshTick++ },
         )
         ScheduleBody(
-            subject = shown,
+            holder = holder,
             selected = selected,
             onSelected = { selected = it },
             refreshTick = refreshTick,
@@ -163,25 +257,25 @@ fun EducatorPreviewScreen(subject: Subject, onClose: () -> Unit, bottomInset: an
 
 @Composable
 fun ColumnScope.ScheduleBody(
-    subject: Subject,
+    holder: ScheduleHolder,
     selected: String,
     onSelected: (String) -> Unit,
     refreshTick: Int,
-    bottomInset: androidx.compose.ui.unit.Dp,
+    bottomInset: Dp,
 ) {
     val tr = LocalTr.current
     val settings = Graph.settings
     val mode by settings.calendarMode.collectAsState()
     val selectedDate = LocalDate.parse(selected)
 
-    val holder = remember(subject.key) { ScheduleHolder(subject) }
-    val collapse = remember { CollapseState() }
+    val collapse = rememberSaveable(saver = CollapseState.saver) { CollapseState() }
     var detail by remember { mutableStateOf<Lesson?>(null) }
     var detailShown by remember { mutableStateOf(false) }
+    var noteShown by remember { mutableStateOf(false) }
 
-    val tablet = isTwoPane()
-    val needed = remember(selectedDate, mode, tablet) {
-        when (if (tablet) CalendarMode.MONTH else mode) {
+    val twoPane = isTwoPane()
+    val needed = remember(selectedDate, mode, twoPane) {
+        when (if (twoPane) CalendarMode.MONTH else mode) {
             CalendarMode.MONTH -> {
                 val ym = YearMonth.from(selectedDate)
                 val start = ym.atDay(1).weekMonday()
@@ -207,7 +301,7 @@ fun ColumnScope.ScheduleBody(
         )
     }
 
-    if (tablet) {
+    if (twoPane) {
 
         Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp)) {
             Column(Modifier.weight(2f).fillMaxHeight().verticalScroll(rememberScrollState())) {
@@ -218,9 +312,10 @@ fun ColumnScope.ScheduleBody(
                     onSelect = { onSelected(it.toString()) },
                     onModeChange = {},
                     collapse = collapse,
-                    large = true,
+                    large = isTablet(),
                     showTabs = false,
                 )
+                Spacer(Modifier.height(bottomInset))
             }
             Column(Modifier.weight(1f).fillMaxHeight().padding(start = 4.dp)) {
                 DayHeader(selectedDate, holder.countOn(selectedDate))
@@ -286,19 +381,26 @@ fun ColumnScope.ScheduleBody(
         }
     }
 
-    LessonDetailsDialog(show = detailShown, lesson = detail, onDismiss = { detailShown = false })
+    val notes by settings.notes.collectAsState()
+    LessonDetailsDialog(
+        show = detailShown,
+        lesson = detail,
+        note = detail?.let { lesson -> notes.firstOrNull { it.isAbout(holder.subject, lesson) } },
+        onEditNote = { noteShown = true },
+        onDismiss = { detailShown = false },
+    )
+    NoteDialog(show = noteShown, subject = holder.subject, lesson = detail, onDismiss = { noteShown = false })
 }
 
 @Composable
 private fun DayHeader(date: LocalDate, count: Int) {
     val tr = LocalTr.current
-    val title = date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMMM", tr.locale()))
+    val title = date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", tr.locale()))
         .replaceFirstChar { it.uppercase() }
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
         Text(title, style = MiuixTheme.textStyles.title4, fontWeight = FontWeight.Bold, maxLines = 1)
         Text(
-            text = if (count == 0) tr("Занятий нет", "No classes")
-            else tr("Занятий: $count", if (count == 1) "1 class" else "$count classes"),
+            text = tr.classCount(count),
             fontSize = 13.sp,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
@@ -330,11 +432,17 @@ private fun FavoriteChips(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .background(bg)
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onPick(s.key) }
+                    .selectable(
+                        selected = sel,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        role = Role.Tab,
+                    ) { onPick(s.key) }
                     .padding(horizontal = 14.dp, vertical = 7.dp),
             )
         }
         item {
+            val addLabel = LocalTr.current("Добавить расписание", "Add timetable")
             Text(
                 text = "+",
                 color = colors.primary,
@@ -343,7 +451,8 @@ private fun FavoriteChips(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .background(colors.surfaceContainer)
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onAdd() }
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onAdd)
+                    .semantics { contentDescription = addLabel }
                     .padding(horizontal = 16.dp, vertical = 6.dp),
             )
         }
@@ -355,10 +464,10 @@ private fun LessonsPager(
     selected: LocalDate,
     onSelect: (LocalDate) -> Unit,
     holder: ScheduleHolder,
-    bottomInset: androidx.compose.ui.unit.Dp,
+    bottomInset: Dp,
     onLessonClick: (Lesson) -> Unit,
 ) {
-    val base = remember { LocalDate.now().minusDays(PAGE_HALF.toLong()) }
+    val base = remember { SpbuTime.today().minusDays(PAGE_HALF.toLong()) }
     fun pageOf(d: LocalDate) = (d.toEpochDay() - base.toEpochDay()).toInt().coerceIn(0, PAGE_COUNT - 1)
 
     val pager = rememberPagerState(initialPage = pageOf(selected), pageCount = { PAGE_COUNT })
@@ -376,17 +485,19 @@ private fun LessonsPager(
         }
     }
 
+    val currentSelected by rememberUpdatedState(selected)
+    val currentOnSelect by rememberUpdatedState(onSelect)
     LaunchedEffect(pager) {
-        snapshotFlow { pager.settledPage }.collect { page ->
-            val d = base.plusDays(page.toLong())
-            if (d != selected) onSelect(d)
+        snapshotFlow { pager.settledPage }.drop(1).collect { page ->
+            val settled = base.plusDays(page.toLong())
+            if (settled != currentSelected) currentOnSelect(settled)
         }
     }
 
-    val now by produceState(LocalDateTime.now()) {
+    val now = produceState(SpbuTime.now()) {
         while (true) {
-            delay(30_000)
-            value = LocalDateTime.now()
+            delay(CLOCK_TICK_MS)
+            value = SpbuTime.now()
         }
     }
 
@@ -411,34 +522,45 @@ private fun LessonsPager(
 private fun DayLessons(
     date: LocalDate,
     holder: ScheduleHolder,
-    now: LocalDateTime,
-    bottomInset: androidx.compose.ui.unit.Dp,
+    now: State<LocalDateTime>,
+    bottomInset: Dp,
     onLessonClick: (Lesson) -> Unit,
 ) {
     val tr = LocalTr.current
     val lessons = holder.lessonsOn(date)
+    val notes by Graph.settings.notes.collectAsState()
+    val next by remember(holder, date, now) {
+        derivedStateOf {
+            if (date == now.value.toLocalDate()) Agenda.next(holder.lessonsFrom(date), now.value) else null
+        }
+    }
+    val gaps = remember(lessons) { Agenda.gaps(lessons) }
 
     if (lessons.isEmpty()) {
-        Box(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = bottomInset),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (!holder.isLoaded(date) && holder.loading > 0) {
-                InfiniteProgressIndicator(color = MiuixTheme.colorScheme.primary)
-            } else {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        MiuixIcons.Weeks,
-                        contentDescription = null,
-                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.5f),
-                        modifier = Modifier.size(44.dp),
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = tr("Занятий нет", "No classes"),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        fontSize = 15.sp,
-                    )
+        Column(Modifier.fillMaxSize()) {
+            next?.let { NextLessonCard(it, now.value, onLessonClick) }
+            Box(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = bottomInset),
+                contentAlignment = Alignment.Center,
+            ) {
+                val loaded = holder.isLoaded(date)
+                if (!loaded && !holder.offline) {
+                    InfiniteProgressIndicator(color = MiuixTheme.colorScheme.primary)
+                } else {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            MiuixIcons.Weeks,
+                            contentDescription = null,
+                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.5f),
+                            modifier = Modifier.size(44.dp),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = if (loaded) tr("Занятий нет", "No classes") else tr("Расписание не загружено", "Timetable isn't loaded"),
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            fontSize = 15.sp,
+                        )
+                    }
                 }
             }
         }
@@ -449,10 +571,24 @@ private fun DayLessons(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 4.dp, bottom = bottomInset + 12.dp),
     ) {
+        next?.let { upcoming ->
+            item(key = NEXT_LESSON_KEY) { NextLessonCard(upcoming, now.value, onLessonClick) }
+        }
         items(lessons.size, key = { "${it}_${lessons[it].start}" }) { i ->
-            LessonCard(lessons[i], index = i, now = now, onClick = { onLessonClick(lessons[i]) })
+            val lesson = lessons[i]
+            val running by remember(lesson, now) { derivedStateOf { lesson.isRunning(now.value) } }
+            Column {
+                gaps[lesson]?.let { GapLabel(it) }
+                LessonCard(lesson, index = i, running = running, note = noteMark(notes, holder.subject, lesson), onClick = { onLessonClick(lesson) })
+            }
         }
     }
+}
+
+private fun noteMark(notes: List<LessonNote>, subject: Subject, lesson: Lesson): NoteMark = when {
+    notes.any { it.isDueAt(subject, lesson) } -> NoteMark.DEADLINE
+    notes.any { it.isAbout(subject, lesson) } -> NoteMark.NOTE
+    else -> NoteMark.NONE
 }
 
 @Composable

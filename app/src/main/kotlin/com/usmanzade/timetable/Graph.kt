@@ -10,13 +10,15 @@ object Graph {
     lateinit var repo: Repository
         private set
 
+    @Volatile
     private var ready = false
 
+    @Synchronized
     fun init(context: Context) {
         if (ready) return
         val app = context.applicationContext
         settings = Settings(app)
-        repo = Repository(app)
+        repo = Repository(app.filesDir)
         ready = true
     }
 }

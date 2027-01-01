@@ -6,4 +6,5 @@
     <color name="widget_sub">#99000000</color>
     <color name="widget_accent">#FF3482FF</color>
     <color name="widget_pill">#243482FF</color>
+    <color name="widget_cancelled">#FFE94634</color>
 </resources>

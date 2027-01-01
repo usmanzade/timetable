@@ -5,61 +5,74 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.usmanzade.timetable.Graph
 import com.usmanzade.timetable.data.ChangeRecord
+import com.usmanzade.timetable.data.Lesson
+import com.usmanzade.timetable.data.SpbuTime
+import com.usmanzade.timetable.data.Subject
 import com.usmanzade.timetable.data.weekMonday
 import com.usmanzade.timetable.widget.TodayWidgetProvider
+import java.io.IOException
 import java.time.LocalDate
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
-class CheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
-    override suspend fun doWork(): Result {
+class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result = exclusive.withLock {
         Graph.init(applicationContext)
         val settings = Graph.settings
-        val repo = Graph.repo
-        if (!settings.notifyEnabled.value) return Result.success()
+        val favorites = settings.favorites.value
+        val checked = favorites.count { check(it) }
+        Reminders.reschedule(applicationContext)
+        TodayWidgetProvider.pushAll(applicationContext)
+        val nothingLoaded = checked == 0 && favorites.isNotEmpty()
+        if (nothingLoaded && runAttemptCount < MAX_RETRIES) Result.retry() else Result.success()
+    }
 
-        val today = LocalDate.now()
+    private suspend fun check(subject: Subject): Boolean {
+        val today = SpbuTime.today()
         val firstMonday = today.weekMonday()
-        val enabled = settings.enabledTypes.value
-        val records = ArrayList<ChangeRecord>()
-        var anySuccess = false
-        var anyFailure = false
-        var seq = System.currentTimeMillis()
-
-        for (subject in settings.favorites.value) {
-            for (w in 0..3) {
-                val monday = firstMonday.plusWeeks(w.toLong())
-                val fresh = try {
-                    repo.fetchWeek(subject, monday).also { anySuccess = true }
-                } catch (e: Exception) {
-                    anyFailure = true
-                    continue
-                }
-                val old = repo.snapshot(subject, monday)
-                repo.saveSnapshot(subject, monday, fresh)
-                if (old == null) continue
-
-                ChangeDiff.diff(
-                    old.filter { it.date >= today },
-                    fresh.filter { it.date >= today },
-                ).filter { it.type in enabled }.forEach { c ->
-                    records += ChangeRecord(
-                        id = seq++,
-                        at = System.currentTimeMillis(),
-                        subjectKey = subject.key,
-                        subjectName = subject.displayName,
-                        type = c.type,
-                        title = c.lesson.title,
-                        date = c.lesson.date.toString(),
-                        detail = c.detail,
-                    )
-                }
-            }
+        val mondays = List(WEEKS_AHEAD) { firstMonday.plusWeeks(it.toLong()) }
+        val fresh = try {
+            Graph.repo.fetchWeeks(subject, mondays)
+        } catch (_: IOException) {
+            return false
         }
+        if (Graph.settings.notifyEnabled.value) report(subject, today, fresh)
+        fresh.forEach { (monday, lessons) -> Graph.repo.saveBaseline(subject, monday, lessons) }
+        return true
+    }
+
+    private fun report(subject: Subject, today: LocalDate, fresh: Map<LocalDate, List<Lesson>>) {
+        val records = fresh.flatMap { (monday, lessons) ->
+            val baseline = Graph.repo.baseline(subject, monday) ?: return@flatMap emptyList()
+            ChangeDiff.diff(baseline.filter { it.date >= today }, lessons.filter { it.date >= today })
+        }.filter { it.type in Graph.settings.enabledTypes.value }.toRecords(subject)
 
         if (records.isNotEmpty()) {
-            settings.addChanges(records)
-            Notifier.show(applicationContext, records)
+            Graph.settings.addChanges(records)
+            Notifier.show(applicationContext, subject.key)
         }
-        TodayWidgetProvider.refreshAll(applicationContext)
-        return if (!anySuccess && anyFailure) Result.retry() else Result.success()
+    }
+
+    private fun List<Change>.toRecords(subject: Subject): List<ChangeRecord> {
+        val detectedAt = System.currentTimeMillis()
+        val firstId = maxOf(detectedAt, (Graph.settings.changes.value.maxOfOrNull { it.id } ?: 0L) + 1)
+        return mapIndexed { index, change ->
+            ChangeRecord(
+                id = firstId + index,
+                at = detectedAt,
+                subjectKey = subject.key,
+                subjectName = subject.displayName,
+                type = change.type,
+                title = change.lesson.title,
+                date = change.lesson.date.toString(),
+                detail = change.detail,
+            )
+        }
+    }
+
+    private companion object {
+        const val WEEKS_AHEAD = 4
+        const val MAX_RETRIES = 3
+        val exclusive = Mutex()
     }
 }

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,6 +24,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
@@ -42,10 +44,14 @@ import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 private val HM = DateTimeFormatter.ofPattern("HH:mm")
+
+private const val STAGGER_MS = 70
+private const val MAX_STAGGER_MS = 350
+
+enum class NoteMark { NONE, NOTE, DEADLINE }
 
 val LocalEntrance = compositionLocalOf { 0 }
 
@@ -54,20 +60,21 @@ val LocalEntrance = compositionLocalOf { 0 }
 fun LessonCard(
     lesson: Lesson,
     index: Int,
-    now: LocalDateTime,
+    running: Boolean,
+    note: NoteMark,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tr = LocalTr.current
     val colors = MiuixTheme.colorScheme
     val accent = if (lesson.cancelled) Red else categoryColor(lesson.category)
-    val running = !lesson.cancelled && !lesson.allDay && now >= lesson.startDt && now <= lesson.endDt
 
     val entrance = LocalEntrance.current
     val appear = remember { Animatable(if (entrance == 0) 1f else 0f) }
     LaunchedEffect(Unit) {
         if (entrance != 0) {
-            delay((index * 70L).coerceAtMost(350L))
+            val durationScale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+            delay(((index * STAGGER_MS).coerceAtMost(MAX_STAGGER_MS) * durationScale).toLong())
             appear.animateTo(1f, tween(560, easing = FastOutSlowInEasing))
         }
     }
@@ -93,7 +100,7 @@ fun LessonCard(
         ) {
 
             Column(
-                Modifier.width(64.dp).fillMaxHeight(),
+                Modifier.widthIn(min = 64.dp).fillMaxHeight(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
@@ -105,9 +112,11 @@ fun LessonCard(
                         textAlign = TextAlign.Center,
                     )
                 } else {
-                    Text(lesson.startDt.format(HM), fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    Text(lesson.startDt.format(HM), maxLines = 1, softWrap = false, fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                     Text(
                         lesson.endDt.format(HM),
+                        maxLines = 1,
+                        softWrap = false,
                         fontSize = 13.sp,
                         color = colors.onSurfaceVariantSummary,
                         textAlign = TextAlign.Center,
@@ -139,6 +148,11 @@ fun LessonCard(
                 ) {
                     lesson.type?.let { Chip(it.replaceFirstChar { c -> c.uppercase() }, accent) }
                     if (running) Chip(tr("Идёт сейчас", "In progress"), Green)
+                    when (note) {
+                        NoteMark.NONE -> Unit
+                        NoteMark.NOTE -> Chip(tr("Заметка", "Note"), colors.primary)
+                        NoteMark.DEADLINE -> Chip(tr("Дедлайн", "Deadline"), Orange)
+                    }
                     if (lesson.cancelled) Chip(tr("Отменено", "Cancelled"), Red)
                     if (lesson.timeChanged || lesson.locationChanged || lesson.educatorChanged) {
                         Chip(tr("Есть изменения", "Changed"), Orange)

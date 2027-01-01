@@ -10,16 +10,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.usmanzade.timetable.data.Lesson
+import com.usmanzade.timetable.data.LessonNote
+import com.usmanzade.timetable.locale
 import com.usmanzade.timetable.ui.Chip
 import com.usmanzade.timetable.ui.LocalEducatorNav
 import com.usmanzade.timetable.ui.LocalTr
@@ -27,18 +31,17 @@ import com.usmanzade.timetable.ui.Orange
 import com.usmanzade.timetable.ui.Red
 import com.usmanzade.timetable.ui.categoryColor
 import com.usmanzade.timetable.ui.isMappable
-import com.usmanzade.timetable.ui.locale
 import com.usmanzade.timetable.ui.openMap
+import java.time.format.DateTimeFormatter
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun LessonDetailsDialog(show: Boolean, lesson: Lesson?, onDismiss: () -> Unit) {
+fun LessonDetailsDialog(show: Boolean, lesson: Lesson?, note: LessonNote?, onEditNote: () -> Unit, onDismiss: () -> Unit) {
     val tr = LocalTr.current
     val context = LocalContext.current
     val nav = LocalEducatorNav.current
@@ -76,13 +79,9 @@ fun LessonDetailsDialog(show: Boolean, lesson: Lesson?, onDismiss: () -> Unit) {
                 }
             }
 
-            if (l.educators.isNotBlank() || l.educatorRefs.isNotEmpty()) {
+            val names = l.educatorNames.ifEmpty { fallbackNames }
+            if (names.isNotEmpty()) {
                 Section(tr("Преподаватель", "Educator")) {
-                    val names = if (l.educatorRefs.isNotEmpty()) {
-                        l.educatorRefs.map { it.name.ifBlank { l.educators } }
-                    } else {
-                        fallbackNames
-                    }
                     names.forEach { name ->
                         LinkText(name) {
                             onDismiss()
@@ -93,6 +92,13 @@ fun LessonDetailsDialog(show: Boolean, lesson: Lesson?, onDismiss: () -> Unit) {
             }
 
             if (l.groups.isNotBlank()) InfoRow(tr("Группы", "Groups"), l.groups)
+            Section(tr("Заметка", "Note")) {
+                note?.let { ValueText(it.text) }
+                LinkText(if (note == null) tr("Добавить", "Add") else tr("Изменить", "Edit")) {
+                    onDismiss()
+                    onEditNote()
+                }
+            }
             Spacer(Modifier.height(14.dp))
             Button(
                 onClick = onDismiss,
@@ -129,6 +135,9 @@ private fun LinkText(value: String, onClick: () -> Unit) {
         fontWeight = FontWeight.Medium,
         color = MiuixTheme.colorScheme.primary,
         textDecoration = TextDecoration.Underline,
-        modifier = Modifier.padding(vertical = 3.dp).clickable(onClick = onClick),
+        modifier = Modifier
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .wrapContentHeight(),
     )
 }

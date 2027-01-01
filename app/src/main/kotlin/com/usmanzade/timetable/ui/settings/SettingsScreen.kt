@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import com.usmanzade.timetable.Graph
 import com.usmanzade.timetable.data.ChangeType
 import com.usmanzade.timetable.data.LessonCategory
+import com.usmanzade.timetable.data.WeekParity
 import com.usmanzade.timetable.label
 import com.usmanzade.timetable.ui.Links
 import com.usmanzade.timetable.ui.LocalTr
@@ -65,6 +66,7 @@ fun SettingsScreen(bottomInset: Dp) {
     val typeColors by s.typeColors.collectAsState()
     val notify by s.notifyEnabled.collectAsState()
     val interval by s.intervalMinutes.collectAsState()
+    val weekParity by s.weekParity.collectAsState()
     val types by s.enabledTypes.collectAsState()
 
     var editFor by remember { mutableStateOf<LessonCategory?>(null) }
@@ -100,6 +102,17 @@ fun SettingsScreen(bottomInset: Dp) {
                             onCheckedChange = { s.setMonet(it) },
                         )
                     }
+                    OverlayDropdownPreference(
+                        title = tr("Чётность недели", "Week parity"),
+                        summary = tr("Считается от начала семестра", "Counted from the start of the semester"),
+                        items = listOf(
+                            tr("Не показывать", "Hide"),
+                            tr("Первая нечётная", "First is odd"),
+                            tr("Первая чётная", "First is even"),
+                        ),
+                        selectedIndex = weekParity.ordinal,
+                        onSelectedIndexChange = { s.setWeekParity(WeekParity.entries[it]) },
+                    )
                     SwitchPreference(
                         title = tr("Цвета занятий", "Class colors"),
                         summary = tr("Свой цвет для каждого вида занятий", "Your own color for each class type"),
@@ -135,6 +148,8 @@ fun SettingsScreen(bottomInset: Dp) {
             }
 
             item {
+                SmallTitle(tr("Напоминания", "Reminders"))
+                Card(cardMod, cornerRadius = 18.dp, insideMargin = PaddingValues(0.dp)) { ReminderSettings() }
                 SmallTitle(tr("Уведомления", "Notifications"))
                 Card(cardMod, cornerRadius = 18.dp, insideMargin = PaddingValues(0.dp)) {
                     SwitchPreference(
@@ -142,6 +157,7 @@ fun SettingsScreen(bottomInset: Dp) {
                         summary = tr("Для всех групп и преподавателей из избранного", "For every favorite group and educator"),
                         checked = notify,
                         onCheckedChange = {
+                            if (it) Graph.repo.resetBaselines()
                             s.setNotifyEnabled(it)
                             Scheduler.apply(context)
                         },
@@ -161,6 +177,7 @@ fun SettingsScreen(bottomInset: Dp) {
                                 title = tr("Проверить сейчас", "Check now"),
                                 onClick = { Scheduler.checkNow(context) },
                             )
+                            QuietHoursSettings()
                         }
                     }
                 }
@@ -178,6 +195,16 @@ fun SettingsScreen(bottomInset: Dp) {
                         }
                     }
                 }
+            }
+
+            item {
+                SmallTitle(tr("Расписание без сети", "Offline timetable"))
+                Card(cardMod, cornerRadius = 18.dp, insideMargin = PaddingValues(0.dp)) { StorageSettings() }
+            }
+
+            item {
+                SmallTitle(tr("Перенос на другой телефон", "Move to another phone"))
+                Card(cardMod, cornerRadius = 18.dp, insideMargin = PaddingValues(0.dp)) { TransferSettings() }
             }
 
             item {

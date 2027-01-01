@@ -3,6 +3,7 @@ package com.usmanzade.timetable.ui.schedule
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -13,7 +14,6 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -25,14 +25,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,14 +44,28 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.usmanzade.timetable.Graph
+import com.usmanzade.timetable.classCount
 import com.usmanzade.timetable.data.CalendarMode
+import com.usmanzade.timetable.data.Semester
+import com.usmanzade.timetable.data.SpbuTime
+import com.usmanzade.timetable.data.WeekParity
 import com.usmanzade.timetable.data.weekMonday
+import com.usmanzade.timetable.locale
 import com.usmanzade.timetable.ui.LocalTr
-import com.usmanzade.timetable.ui.locale
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.TabRowWithContour
@@ -58,16 +74,14 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import java.time.LocalDate
-import java.time.YearMonth
-import java.time.format.DateTimeFormatter
-import java.time.format.TextStyle
 
 @Stable
-class CollapseState {
-    var progress by mutableFloatStateOf(0f)
+class CollapseState(initialProgress: Float = 0f) {
+    var progress by mutableFloatStateOf(initialProgress)
 
     var rangePx: Float = 1f
+
+    fun nearestStop(): Float = if (progress > HALFWAY) 1f else 0f
 
     fun reset() {
         progress = 0f
@@ -82,15 +96,25 @@ class CollapseState {
     }
 
     suspend fun settle() {
-        val target = if (progress > 0.5f) 1f else 0f
+        val target = nearestStop()
         if (progress == target) return
-        androidx.compose.animation.core.animate(
+        animate(
             initialValue = progress,
             targetValue = target,
             animationSpec = spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow),
         ) { v, _ -> progress = v }
     }
+
+    companion object {
+        val saver = Saver<CollapseState, Float>(
+            save = { it.nearestStop() },
+            restore = { CollapseState(it) },
+        )
+    }
 }
+
+private const val HALFWAY = 0.5f
+private val SWIPE_THRESHOLD = 42.dp
 
 @Composable
 fun CalendarPanel(
@@ -106,11 +130,11 @@ fun CalendarPanel(
 ) {
     val tr = LocalTr.current
     val locale = tr.locale()
-    val today = LocalDate.now()
+    val today = SpbuTime.today()
     val scope = rememberCoroutineScope()
 
     fun shift(dir: Int) {
-        val weekly = mode == CalendarMode.WEEK || (mode == CalendarMode.MONTH && collapse.progress > 0.5f)
+        val weekly = mode == CalendarMode.WEEK || (mode == CalendarMode.MONTH && collapse.nearestStop() == 1f)
         onSelect(
             when {
                 mode == CalendarMode.DAY -> selected.plusDays(dir.toLong())
@@ -133,7 +157,7 @@ fun CalendarPanel(
 
     Column(modifier.padding(horizontal = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f).padding(start = 4.dp)) {
+            Column(Modifier.weight(1f).padding(start = 4.dp)) {
                 AnimatedContent(
                     targetState = header,
                     transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(120)) },
@@ -141,12 +165,13 @@ fun CalendarPanel(
                 ) { text ->
                     Text(text = text, style = MiuixTheme.textStyles.title4, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
+                WeekParityLabel(selected)
             }
             IconButton(onClick = { shift(-1) }) {
-                Icon(MiuixIcons.ChevronBackward, contentDescription = null, tint = MiuixTheme.colorScheme.onSurface)
+                Icon(MiuixIcons.ChevronBackward, contentDescription = tr("Назад", "Previous"), tint = MiuixTheme.colorScheme.onSurface)
             }
             IconButton(onClick = { shift(1) }) {
-                Icon(MiuixIcons.ChevronForward, contentDescription = null, tint = MiuixTheme.colorScheme.onSurface)
+                Icon(MiuixIcons.ChevronForward, contentDescription = tr("Вперёд", "Next"), tint = MiuixTheme.colorScheme.onSurface)
             }
         }
         Spacer(Modifier.height(6.dp))
@@ -176,7 +201,8 @@ fun CalendarPanel(
                     detectHorizontalDragGestures(
                         onDragStart = { dx = 0f },
                         onDragEnd = {
-                            if (dx > 110f) shift(-1) else if (dx < -110f) shift(1)
+                            val threshold = SWIPE_THRESHOLD.toPx()
+                            if (dx > threshold) shift(-1) else if (dx < -threshold) shift(1)
                         },
                     ) { _, amount -> dx += amount }
                 },
@@ -197,9 +223,21 @@ fun CalendarPanel(
 }
 
 @Composable
+private fun WeekParityLabel(date: LocalDate) {
+    val tr = LocalTr.current
+    val parity by Graph.settings.weekParity.collectAsState()
+    if (parity == WeekParity.HIDDEN) return
+    Text(
+        text = if (Semester.of(date).isEvenWeek(date, parity)) tr("Чётная неделя", "Even week") else tr("Нечётная неделя", "Odd week"),
+        fontSize = 12.sp,
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+    )
+}
+
+@Composable
 private fun WeekdayLabels() {
     val tr = LocalTr.current
-    val days = java.time.DayOfWeek.entries
+    val days = DayOfWeek.entries
     Row(Modifier.fillMaxWidth()) {
         days.forEach { d ->
             Text(
@@ -332,8 +370,7 @@ private fun DayHero(selected: LocalDate, count: Int) {
                 color = MiuixTheme.colorScheme.primary,
             )
             Text(
-                text = if (count == 0) tr("Занятий нет", "No classes")
-                else tr("Занятий: $count", if (count == 1) "1 class" else "$count classes"),
+                text = tr.classCount(count),
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 fontSize = 14.sp,
             )
@@ -352,7 +389,10 @@ private fun DayCell(
     large: Boolean = false,
 ) {
     val colors = MiuixTheme.colorScheme
+    val tr = LocalTr.current
     val hasLessons = count > 0
+    val spokenDate = remember(date, tr) { date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", tr.locale())) }
+    val description = "$spokenDate, ${tr.classCount(count)}"
     val bg by animateColorAsState(if (selected) colors.primary else Color.Transparent, tween(260), label = "bg")
     val fg by animateColorAsState(
         when {
@@ -372,7 +412,14 @@ private fun DayCell(
     Box(
         modifier
             .height(if (large) 64.dp else 46.dp)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+            .selectable(
+                selected = selected,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .clearAndSetSemantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
         Box(

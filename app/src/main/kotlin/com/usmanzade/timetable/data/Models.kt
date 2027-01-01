@@ -1,10 +1,8 @@
 package com.usmanzade.timetable.data
 
 import kotlinx.serialization.Serializable
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.temporal.TemporalAdjusters
 
 @Serializable
 data class Subject(
@@ -47,16 +45,13 @@ fun categoryOf(type: String?): LessonCategory {
 }
 
 @Serializable
-data class EducatorRef(val id: Long, val name: String)
-
-@Serializable
 data class Lesson(
     val subject: String,
     val start: String,
     val end: String,
     val locations: String = "",
     val educators: String = "",
-    val educatorRefs: List<EducatorRef> = emptyList(),
+    val educatorNames: List<String> = emptyList(),
     val groups: String = "",
     val cancelled: Boolean = false,
     val timeChanged: Boolean = false,
@@ -64,36 +59,30 @@ data class Lesson(
     val educatorChanged: Boolean = false,
     val allDay: Boolean = false,
 ) {
-    val startDt: LocalDateTime get() = LocalDateTime.parse(start)
-    val endDt: LocalDateTime get() = LocalDateTime.parse(end)
+    val startDt: LocalDateTime by lazy(LazyThreadSafetyMode.PUBLICATION) { LocalDateTime.parse(start) }
+    val endDt: LocalDateTime by lazy(LazyThreadSafetyMode.PUBLICATION) { LocalDateTime.parse(end) }
     val date: LocalDate get() = startDt.toLocalDate()
+    val type: String? by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        subject.substringAfterLast(TYPE_SEPARATOR, "").trim().takeIf(::isKnownType)
+    }
+    val title: String get() = if (type == null) subject else subject.substringBeforeLast(TYPE_SEPARATOR)
     val category: LessonCategory get() = categoryOf(type)
 
-    val title: String
-        get() {
-            val i = subject.lastIndexOf(", ")
-            return if (i > 0 && isKnownType(subject.substring(i + 2))) subject.substring(0, i) else subject
-        }
-
-    val type: String?
-        get() {
-            val i = subject.lastIndexOf(", ")
-            return if (i > 0 && isKnownType(subject.substring(i + 2))) subject.substring(i + 2).trim() else null
-        }
-
-    private fun isKnownType(s: String): Boolean {
-        val l = s.trim().lowercase()
-        return KNOWN_TYPES.any { l.startsWith(it) }
-    }
-
-    companion object {
-        val KNOWN_TYPES = listOf(
-            "лекци", "семинар", "практи", "лаборатор", "экзамен", "зачет", "зачёт",
-            "консультац", "контрольн", "коллоквиум", "курсов", "защит", "пересдач",
-            "lecture", "seminar", "practic", "lab", "exam", "test",
-        )
-    }
+    fun isRunning(now: LocalDateTime): Boolean = !cancelled && !allDay && now in startDt..endDt
 }
+
+private const val TYPE_SEPARATOR = ", "
+
+private val knownTypes = listOf(
+    "лекци", "семинар", "практи", "лаборатор", "экзамен", "зачет", "зачёт",
+    "консультац", "контрольн", "коллоквиум", "курсов", "защит", "пересдач",
+    "сам. работа", "показ работ", "текущий контроль", "аттестационн",
+    "lecture", "seminar", "practic", "lab", "exam", "test",
+)
+
+private fun isKnownType(text: String): Boolean = knownTypes.any { text.startsWith(it, ignoreCase = true) }
+
+enum class CalendarMode { DAY, WEEK, MONTH }
 
 enum class ChangeType { ADDED, REMOVED, CANCELLED, TIME, LOCATION, EDUCATOR }
 
@@ -115,6 +104,4 @@ data class StudyYear(val programId: Long, val name: String, val empty: Boolean)
 data class StudyProgram(val name: String, val years: List<StudyYear>)
 data class StudyLevel(val name: String, val programs: List<StudyProgram>)
 data class GroupInfo(val id: Long, val name: String, val form: String)
-data class EducatorInfo(val id: Long, val name: String)
-
-fun LocalDate.weekMonday(): LocalDate = with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+data class EducatorInfo(val id: Long, val name: String, val shortName: String)
