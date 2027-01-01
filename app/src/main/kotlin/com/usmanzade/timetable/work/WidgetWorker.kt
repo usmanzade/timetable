@@ -10,7 +10,7 @@ import java.io.IOException
 
 class WidgetWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        val staleWeeks = TodayWidgetProvider.widgetIds(applicationContext)
+        val staleWeeks = TodayWidgetProvider.widgetIds(applicationContext).toList()
             .mapNotNull { WidgetData.staleWeek(applicationContext, it) }
             .groupBy({ it.subject }, { it.monday })
         for ((subject, mondays) in staleWeeks) {
