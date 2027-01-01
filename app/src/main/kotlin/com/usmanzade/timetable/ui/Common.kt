@@ -88,4 +88,4 @@ private fun DpSize.isTablet(): Boolean = width >= TABLET_MIN_WIDTH && height >= 
 fun isTablet(): Boolean = windowSize().isTablet()
 
 @Composable
-fun isTwoPane(): Boolean = windowSize().run { isTablet() && width > height }
+fun isTwoPane(): Boolean = windowSize().run { width >= TABLET_MIN_WIDTH && width > height }

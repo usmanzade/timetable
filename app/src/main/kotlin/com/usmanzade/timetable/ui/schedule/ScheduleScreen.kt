@@ -75,6 +75,7 @@ import com.usmanzade.timetable.data.Subject
 import com.usmanzade.timetable.data.weekMonday
 import com.usmanzade.timetable.ui.LocalTr
 import com.usmanzade.timetable.ui.classCount
+import com.usmanzade.timetable.ui.isTablet
 import com.usmanzade.timetable.ui.isTwoPane
 import com.usmanzade.timetable.ui.locale
 import com.usmanzade.timetable.work.Scheduler
@@ -208,9 +209,9 @@ fun ColumnScope.ScheduleBody(
     var detail by remember { mutableStateOf<Lesson?>(null) }
     var detailShown by remember { mutableStateOf(false) }
 
-    val tablet = isTwoPane()
-    val needed = remember(selectedDate, mode, tablet) {
-        when (if (tablet) CalendarMode.MONTH else mode) {
+    val twoPane = isTwoPane()
+    val needed = remember(selectedDate, mode, twoPane) {
+        when (if (twoPane) CalendarMode.MONTH else mode) {
             CalendarMode.MONTH -> {
                 val ym = YearMonth.from(selectedDate)
                 val start = ym.atDay(1).weekMonday()
@@ -236,7 +237,7 @@ fun ColumnScope.ScheduleBody(
         )
     }
 
-    if (tablet) {
+    if (twoPane) {
 
         Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp)) {
             Column(Modifier.weight(2f).fillMaxHeight().verticalScroll(rememberScrollState())) {
@@ -247,9 +248,10 @@ fun ColumnScope.ScheduleBody(
                     onSelect = { onSelected(it.toString()) },
                     onModeChange = {},
                     collapse = collapse,
-                    large = true,
+                    large = isTablet(),
                     showTabs = false,
                 )
+                Spacer(Modifier.height(bottomInset))
             }
             Column(Modifier.weight(1f).fillMaxHeight().padding(start = 4.dp)) {
                 DayHeader(selectedDate, holder.countOn(selectedDate))

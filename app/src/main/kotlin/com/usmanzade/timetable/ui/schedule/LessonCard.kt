@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -96,7 +97,7 @@ fun LessonCard(
         ) {
 
             Column(
-                Modifier.width(64.dp).fillMaxHeight(),
+                Modifier.widthIn(min = 64.dp).fillMaxHeight(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
@@ -108,9 +109,11 @@ fun LessonCard(
                         textAlign = TextAlign.Center,
                     )
                 } else {
-                    Text(lesson.startDt.format(HM), fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    Text(lesson.startDt.format(HM), maxLines = 1, softWrap = false, fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                     Text(
                         lesson.endDt.format(HM),
+                        maxLines = 1,
+                        softWrap = false,
                         fontSize = 13.sp,
                         color = colors.onSurfaceVariantSummary,
                         textAlign = TextAlign.Center,
