@@ -82,6 +82,8 @@ private val knownTypes = listOf(
 
 private fun isKnownType(text: String): Boolean = knownTypes.any { text.startsWith(it, ignoreCase = true) }
 
+enum class CalendarMode { DAY, WEEK, MONTH }
+
 enum class ChangeType { ADDED, REMOVED, CANCELLED, TIME, LOCATION, EDUCATOR }
 
 @Serializable

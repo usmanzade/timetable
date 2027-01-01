@@ -203,6 +203,11 @@ fun SettingsScreen(bottomInset: Dp) {
             }
 
             item {
+                SmallTitle(tr("Перенос на другой телефон", "Move to another phone"))
+                Card(cardMod, cornerRadius = 18.dp, insideMargin = PaddingValues(0.dp)) { TransferSettings() }
+            }
+
+            item {
                 SmallTitle(tr("О приложении", "About"))
                 Card(cardMod, cornerRadius = 18.dp, insideMargin = PaddingValues(0.dp)) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {

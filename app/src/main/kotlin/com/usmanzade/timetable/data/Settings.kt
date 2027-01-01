@@ -10,8 +10,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
-enum class CalendarMode { DAY, WEEK, MONTH }
-
 class Settings(context: Context) {
     private val sp: SharedPreferences = context.getSharedPreferences("timetable", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
@@ -191,6 +189,47 @@ class Settings(context: Context) {
     fun clearChanges() {
         _changes.value = emptyList()
         writeList(KEY_CHANGES, ChangeRecord.serializer(), _changes.value)
+    }
+
+    fun backup() = Backup(
+        format = Backup.FORMAT,
+        favorites = _favorites.value,
+        active = _activeKey.value,
+        theme = _theme.value,
+        monet = _monet.value,
+        language = _language.value,
+        calendarMode = _mode.value,
+        weekParity = _weekParity.value,
+        customColors = _customColors.value,
+        typeColors = _typeColors.value,
+        notify = _notify.value,
+        intervalMinutes = _interval.value,
+        enabledTypes = _types.value,
+        reminderMinutes = _reminderMinutes.value,
+        quietEnabled = _quietEnabled.value,
+        quietFrom = _quietHours.value.from,
+        quietTo = _quietHours.value.to,
+        notes = _notes.value,
+    )
+
+    fun restore(backup: Backup) {
+        backup.favorites.forEach { addFavorite(it, makeActive = false) }
+        if (_favorites.value.any { it.key == backup.active }) setActive(backup.active)
+        setTheme(backup.theme)
+        setMonet(backup.monet)
+        setLanguage(backup.language)
+        setCalendarMode(backup.calendarMode)
+        setWeekParity(backup.weekParity)
+        setCustomColors(backup.customColors)
+        _typeColors.value = backup.typeColors
+        saveTypeColors()
+        setNotifyEnabled(backup.notify)
+        setInterval(backup.intervalMinutes)
+        ChangeType.entries.forEach { setTypeEnabled(it, it in backup.enabledTypes) }
+        setReminderMinutes(backup.reminderMinutes)
+        setQuietEnabled(backup.quietEnabled)
+        setQuietHours(QuietHours(backup.quietFrom, backup.quietTo))
+        writeNotes((backup.notes + _notes.value).distinctBy { it.id })
     }
 
     private fun <T> readList(key: String, ser: kotlinx.serialization.KSerializer<T>): List<T> =
