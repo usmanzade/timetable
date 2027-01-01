@@ -16,7 +16,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Graph.init(this)
-        intent?.getIntExtra(EXTRA_TAB, -1)?.takeIf { it >= 0 }?.let { requestedTab.value = it }
+        if (savedInstanceState == null) requestTab(intent)
 
         setContent {
             AppRoot(
@@ -43,8 +43,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        setIntent(intent)
-        intent.getIntExtra(EXTRA_TAB, -1).takeIf { it >= 0 }?.let { requestedTab.value = it }
+        requestTab(intent)
+    }
+
+    private fun requestTab(intent: Intent) {
+        if (intent.hasExtra(EXTRA_TAB)) requestedTab.value = intent.getIntExtra(EXTRA_TAB, 0)
     }
 
     companion object {
