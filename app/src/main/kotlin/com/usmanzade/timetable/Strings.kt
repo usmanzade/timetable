@@ -5,6 +5,7 @@ import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 class Tr(val ru: Boolean) {
@@ -41,6 +42,12 @@ fun Tr.countdown(start: LocalDateTime, now: LocalDateTime): String {
 
 fun Tr.remaining(end: LocalDateTime, now: LocalDateTime): String =
     duration(minutesUntil(end, now)).let { this("До конца $it", "$it left") }
+
+fun Tr.daysLeft(date: LocalDate, today: LocalDate): String = when (val days = ChronoUnit.DAYS.between(today, date)) {
+    0L -> this("Сегодня", "Today")
+    1L -> this("Завтра", "Tomorrow")
+    else -> this("Через $days дн.", "In $days days")
+}
 
 private fun minutesUntil(moment: LocalDateTime, now: LocalDateTime): Duration =
     Duration.ofMinutes(Duration.between(now, moment).plusSeconds(ROUND_UP_SECONDS).toMinutes())

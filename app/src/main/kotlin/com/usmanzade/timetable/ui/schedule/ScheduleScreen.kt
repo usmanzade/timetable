@@ -80,6 +80,7 @@ import com.usmanzade.timetable.data.weekDays
 import com.usmanzade.timetable.data.weekMonday
 import com.usmanzade.timetable.locale
 import com.usmanzade.timetable.ui.LocalTr
+import com.usmanzade.timetable.ui.SubjectTool
 import com.usmanzade.timetable.ui.isTablet
 import com.usmanzade.timetable.ui.isTwoPane
 import com.usmanzade.timetable.ui.shareText
@@ -118,14 +119,19 @@ private fun rememberToday(): LocalDate {
 }
 
 @Composable
-fun ScheduleScreen(bottomInset: Dp, onAdd: () -> Unit) {
+fun ScheduleScreen(
+    bottomInset: Dp,
+    selected: String,
+    onSelected: (String) -> Unit,
+    onAdd: () -> Unit,
+    onOpenPage: (SubjectTool) -> Unit,
+) {
     val settings = Graph.settings
     val favorites by settings.favorites.collectAsState()
     val activeKey by settings.activeKey.collectAsState()
     val subject = favorites.firstOrNull { it.key == activeKey } ?: favorites.firstOrNull()
 
     var refreshTick by remember { mutableIntStateOf(0) }
-    var selected by rememberSaveable { mutableStateOf(SpbuTime.today().toString()) }
     val today = rememberToday()
     val holder = remember(subject?.key) { subject?.let(::ScheduleHolder) }
 
@@ -133,8 +139,12 @@ fun ScheduleScreen(bottomInset: Dp, onAdd: () -> Unit) {
         ScheduleTopBar(
             showToday = selected != today.toString(),
             refreshing = holder?.loading == true,
-            actions = if (subject == null || holder == null) emptyList() else scheduleActions(subject, holder, LocalDate.parse(selected)),
-            onToday = { selected = today.toString() },
+            actions = if (subject == null || holder == null) {
+                emptyList()
+            } else {
+                scheduleActions(subject, holder, LocalDate.parse(selected), onOpenPage)
+            },
+            onToday = { onSelected(today.toString()) },
             onRefresh = { refreshTick++ },
         )
         if (subject == null || holder == null) {
@@ -149,7 +159,7 @@ fun ScheduleScreen(bottomInset: Dp, onAdd: () -> Unit) {
             ScheduleBody(
                 holder = holder,
                 selected = selected,
-                onSelected = { selected = it },
+                onSelected = onSelected,
                 refreshTick = refreshTick,
                 bottomInset = bottomInset,
             )
@@ -158,7 +168,12 @@ fun ScheduleScreen(bottomInset: Dp, onAdd: () -> Unit) {
 }
 
 @Composable
-private fun scheduleActions(subject: Subject, holder: ScheduleHolder, date: LocalDate): List<DropdownItem> {
+private fun scheduleActions(
+    subject: Subject,
+    holder: ScheduleHolder,
+    date: LocalDate,
+    onOpenPage: (SubjectTool) -> Unit,
+): List<DropdownItem> {
     val tr = LocalTr.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -180,6 +195,7 @@ private fun scheduleActions(subject: Subject, holder: ScheduleHolder, date: Loca
 
     val loaded = holder.isLoaded(date)
     return listOf(
+        DropdownItem(tr("Сессия", "Exams"), onClick = { onOpenPage(SubjectTool.EXAMS) }),
         DropdownItem(tr("Поделиться днём", "Share day"), enabled = loaded, onClick = { share(listOf(date)) }),
         DropdownItem(tr("Поделиться неделей", "Share week"), enabled = loaded, onClick = { share(date.weekDays()) }),
         DropdownItem(

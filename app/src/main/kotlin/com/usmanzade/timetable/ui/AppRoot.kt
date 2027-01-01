@@ -53,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.usmanzade.timetable.Graph
@@ -61,13 +62,16 @@ import com.usmanzade.timetable.data.EducatorInfo
 import com.usmanzade.timetable.data.EducatorMatch
 import com.usmanzade.timetable.data.EducatorResolution
 import com.usmanzade.timetable.data.SpbuApi
+import com.usmanzade.timetable.data.SpbuTime
 import com.usmanzade.timetable.data.Subject
 import com.usmanzade.timetable.ui.add.AddSubjectScreen
 import com.usmanzade.timetable.ui.favorites.FavoritesScreen
 import com.usmanzade.timetable.ui.notifications.NotificationsScreen
 import com.usmanzade.timetable.ui.schedule.EducatorPreviewScreen
 import com.usmanzade.timetable.ui.schedule.ScheduleScreen
+import com.usmanzade.timetable.ui.semester.ExamsScreen
 import com.usmanzade.timetable.ui.settings.SettingsScreen
+import java.time.LocalDate
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
@@ -93,6 +97,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
 
 enum class AppTab { SCHEDULE, FAVORITES, NOTIFICATIONS, SETTINGS }
+
+enum class SubjectTool { EXAMS }
 
 data class NavItem(val icon: ImageVector, val iconSelected: ImageVector, val label: String)
 
@@ -142,6 +148,8 @@ private fun Root(requestedTab: Int?, onTabHandled: () -> Unit) {
     val tr = LocalTr.current
     val settings = Graph.settings
     var tab by rememberSaveable { mutableIntStateOf(AppTab.SCHEDULE.ordinal) }
+    var selectedDate by rememberSaveable { mutableStateOf(SpbuTime.today().toString()) }
+    var tool by rememberSaveable { mutableStateOf<SubjectTool?>(null) }
     var showAdd by rememberSaveable { mutableStateOf(false) }
     val changes by settings.changes.collectAsState()
     val unread = changes.count { !it.read }
@@ -193,7 +201,7 @@ private fun Root(requestedTab: Int?, onTabHandled: () -> Unit) {
         )
     }
 
-    BackHandler(enabled = tab != AppTab.SCHEDULE.ordinal && !showAdd && !previewVisible) { tab = AppTab.SCHEDULE.ordinal }
+    BackHandler(enabled = tab != AppTab.SCHEDULE.ordinal && !showAdd && !previewVisible && tool == null) { tab = AppTab.SCHEDULE.ordinal }
     BackHandler(enabled = previewVisible) { previewVisible = false }
 
     val items = listOf(
@@ -222,6 +230,7 @@ private fun Root(requestedTab: Int?, onTabHandled: () -> Unit) {
                         backdrop = backdrop,
                         onSelect = {
                             tab = it
+                            tool = null
                             previewVisible = false
                         },
                     )
@@ -232,6 +241,7 @@ private fun Root(requestedTab: Int?, onTabHandled: () -> Unit) {
                                 selected = tab == i,
                                 onClick = {
                                     tab = i
+                                    tool = null
                                     previewVisible = false
                                 },
                                 icon = if (tab == i) item.iconSelected else item.icon,
@@ -256,7 +266,13 @@ private fun Root(requestedTab: Int?, onTabHandled: () -> Unit) {
                 ) { t ->
                     tabStates.SaveableStateProvider(t) {
                         when (AppTab.entries[t]) {
-                            AppTab.SCHEDULE -> ScheduleScreen(bottomInset = bottomInset, onAdd = { showAdd = true })
+                            AppTab.SCHEDULE -> ScheduleScreen(
+                                bottomInset = bottomInset,
+                                selected = selectedDate,
+                                onSelected = { selectedDate = it },
+                                onAdd = { showAdd = true },
+                                onOpenPage = { tool = it },
+                            )
                             AppTab.FAVORITES -> FavoritesScreen(
                                 bottomInset = bottomInset,
                                 onAdd = { showAdd = true },
@@ -267,6 +283,16 @@ private fun Root(requestedTab: Int?, onTabHandled: () -> Unit) {
                         }
                     }
                 }
+
+                ToolPages(
+                    tool = tool,
+                    bottomInset = bottomInset,
+                    onClose = { tool = null },
+                    onPickDate = {
+                        selectedDate = it.toString()
+                        tool = null
+                    },
+                )
 
                 EducatorChooser(
                     show = chooserShown,
@@ -315,6 +341,34 @@ private fun Root(requestedTab: Int?, onTabHandled: () -> Unit) {
 
         ResolvingIndicator(visible = resolving != null, modifier = Modifier.align(Alignment.Center))
     }
+    }
+}
+
+@Composable
+private fun ToolPages(tool: SubjectTool?, bottomInset: Dp, onClose: () -> Unit, onPickDate: (LocalDate) -> Unit) {
+    val favorites by Graph.settings.favorites.collectAsState()
+    val activeKey by Graph.settings.activeKey.collectAsState()
+    val subject = favorites.firstOrNull { it.key == activeKey } ?: favorites.firstOrNull() ?: return
+    AnimatedContent(
+        targetState = tool,
+        modifier = Modifier.fillMaxSize(),
+        transitionSpec = {
+            (slideInHorizontally(tween(320)) { it } + fadeIn(tween(220))) togetherWith
+                (slideOutHorizontally(tween(260)) { it } + fadeOut(tween(180)))
+        },
+        label = "tool",
+    ) { shown ->
+        if (shown == null) {
+            Spacer(Modifier.fillMaxSize())
+        } else {
+            OverlayPage {
+                CenteredColumn {
+                    when (shown) {
+                        SubjectTool.EXAMS -> ExamsScreen(subject, bottomInset, onClose, onPickDate)
+                    }
+                }
+            }
+        }
     }
 }
 
