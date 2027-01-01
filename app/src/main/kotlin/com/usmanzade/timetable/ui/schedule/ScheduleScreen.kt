@@ -195,6 +195,7 @@ private fun scheduleActions(
 
     val loaded = holder.isLoaded(date)
     return listOf(
+        DropdownItem(tr("Поиск", "Search"), onClick = { onOpenPage(SubjectTool.SEARCH) }),
         DropdownItem(tr("Сессия", "Exams"), onClick = { onOpenPage(SubjectTool.EXAMS) }),
         DropdownItem(tr("Поделиться днём", "Share day"), enabled = loaded, onClick = { share(listOf(date)) }),
         DropdownItem(tr("Поделиться неделей", "Share week"), enabled = loaded, onClick = { share(date.weekDays()) }),

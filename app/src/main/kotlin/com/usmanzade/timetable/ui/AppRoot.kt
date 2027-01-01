@@ -70,6 +70,7 @@ import com.usmanzade.timetable.ui.notifications.NotificationsScreen
 import com.usmanzade.timetable.ui.schedule.EducatorPreviewScreen
 import com.usmanzade.timetable.ui.schedule.ScheduleScreen
 import com.usmanzade.timetable.ui.semester.ExamsScreen
+import com.usmanzade.timetable.ui.semester.SearchScreen
 import com.usmanzade.timetable.ui.settings.SettingsScreen
 import java.time.LocalDate
 import kotlinx.coroutines.Job
@@ -98,7 +99,7 @@ import top.yukonga.miuix.kmp.theme.ThemeController
 
 enum class AppTab { SCHEDULE, FAVORITES, NOTIFICATIONS, SETTINGS }
 
-enum class SubjectTool { EXAMS }
+enum class SubjectTool { SEARCH, EXAMS }
 
 data class NavItem(val icon: ImageVector, val iconSelected: ImageVector, val label: String)
 
@@ -364,6 +365,7 @@ private fun ToolPages(tool: SubjectTool?, bottomInset: Dp, onClose: () -> Unit, 
             OverlayPage {
                 CenteredColumn {
                     when (shown) {
+                        SubjectTool.SEARCH -> SearchScreen(subject, bottomInset, onClose, onPickDate)
                         SubjectTool.EXAMS -> ExamsScreen(subject, bottomInset, onClose, onPickDate)
                     }
                 }
