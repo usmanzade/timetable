@@ -34,10 +34,7 @@ object Notifier {
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
     }
 
-    fun canNotify(context: Context): Boolean =
-        Build.VERSION.SDK_INT < 33 ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED
+    fun canNotify(context: Context): Boolean = NotificationManagerCompat.from(context).areNotificationsEnabled()
 
     fun dateLabel(iso: String, ru: Boolean): String {
         val locale = if (ru) Locale.forLanguageTag("ru") else Locale.ENGLISH
@@ -47,7 +44,12 @@ object Notifier {
     }
 
     fun show(context: Context, records: List<ChangeRecord>) {
-        if (records.isEmpty() || !canNotify(context)) return
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
         val ru = Graph.settings.isRussian()
         val tr = Tr(ru)
         val nm = NotificationManagerCompat.from(context)
@@ -71,7 +73,7 @@ object Notifier {
                 if (list.size > lines.size) s.setSummaryText("+${list.size - lines.size}")
             }
             val n = NotificationCompat.Builder(context, CHANNEL)
-                .setSmallIcon(R.drawable.ic_launcher_monochrome)
+                .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(tr("Изменения · $name", "Changes · $name"))
                 .setContentText(lines.first())
                 .setStyle(style)
@@ -79,7 +81,7 @@ object Notifier {
                 .setAutoCancel(true)
                 .setCategory(NotificationCompat.CATEGORY_EVENT)
                 .build()
-            runCatching { nm.notify(key.hashCode(), n) }
+            nm.notify(key.hashCode(), n)
         }
     }
 }

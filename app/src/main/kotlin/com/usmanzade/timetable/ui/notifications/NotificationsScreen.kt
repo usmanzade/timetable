@@ -1,7 +1,10 @@
 package com.usmanzade.timetable.ui.notifications
 
 import android.Manifest
+import android.content.Intent
 import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.tween
@@ -36,6 +39,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.usmanzade.timetable.Graph
 import com.usmanzade.timetable.data.ChangeType
 import com.usmanzade.timetable.label
@@ -67,7 +71,22 @@ fun NotificationsScreen(bottomInset: Dp) {
     val interval by settings.intervalMinutes.collectAsState()
     var granted by remember { mutableStateOf(Notifier.canNotify(context)) }
 
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
+    val activity = LocalActivity.current
+    val openSystemSettings = {
+        context.startActivity(
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+        )
+    }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+        granted = Notifier.canNotify(context)
+        val canAskAgain = activity?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) ?: false
+        if (!allowed && !canAskAgain) openSystemSettings()
+    }
+
+    LifecycleResumeEffect(Unit) {
+        granted = Notifier.canNotify(context)
+        onPauseOrDispose { }
+    }
 
     DisposableEffect(Unit) {
         onDispose { settings.markAllRead() }
@@ -85,7 +104,7 @@ fun NotificationsScreen(bottomInset: Dp) {
             },
         )
         LazyColumn(contentPadding = PaddingValues(top = 4.dp, bottom = bottomInset + 12.dp)) {
-            if (!granted && Build.VERSION.SDK_INT >= 33) {
+            if (!granted) {
                 item(key = "permission") {
                     Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp), cornerRadius = 18.dp) {
                         Text(
@@ -94,7 +113,13 @@ fun NotificationsScreen(bottomInset: Dp) {
                         )
                         Spacer(Modifier.height(10.dp))
                         Button(
-                            onClick = { launcher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                            onClick = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    openSystemSettings()
+                                }
+                            },
                             colors = ButtonDefaults.buttonColorsPrimary(),
                             modifier = Modifier.fillMaxWidth(),
                         ) { Text(tr("Разрешить", "Allow"), color = MiuixTheme.colorScheme.onPrimary) }
