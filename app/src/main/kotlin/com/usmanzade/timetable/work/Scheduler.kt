@@ -22,7 +22,8 @@ object Scheduler {
     fun apply(context: Context) {
         val settings = Graph.settings
         val workManager = WorkManager.getInstance(context)
-        if (!settings.notifyEnabled.value || settings.favorites.value.isEmpty()) {
+        val needed = settings.notifyEnabled.value || settings.reminderMinutes.value > 0
+        if (!needed || settings.favorites.value.isEmpty()) {
             workManager.cancelUniqueWork(PERIODIC_CHECK)
             return
         }

@@ -148,6 +148,8 @@ fun SettingsScreen(bottomInset: Dp) {
             }
 
             item {
+                SmallTitle(tr("Напоминания", "Reminders"))
+                Card(cardMod, cornerRadius = 18.dp, insideMargin = PaddingValues(0.dp)) { ReminderSettings() }
                 SmallTitle(tr("Уведомления", "Notifications"))
                 Card(cardMod, cornerRadius = 18.dp, insideMargin = PaddingValues(0.dp)) {
                     SwitchPreference(
@@ -175,6 +177,7 @@ fun SettingsScreen(bottomInset: Dp) {
                                 title = tr("Проверить сейчас", "Check now"),
                                 onClick = { Scheduler.checkNow(context) },
                             )
+                            QuietHoursSettings()
                         }
                     }
                 }

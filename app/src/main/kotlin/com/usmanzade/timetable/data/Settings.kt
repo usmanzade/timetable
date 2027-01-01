@@ -3,11 +3,12 @@ package com.usmanzade.timetable.data
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import java.time.LocalTime
+import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
-import java.util.Locale
 
 enum class CalendarMode { DAY, WEEK, MONTH }
 
@@ -115,6 +116,34 @@ class Settings(context: Context) {
     val notifyEnabled: StateFlow<Boolean> = _notify
     fun setNotifyEnabled(v: Boolean) { _notify.value = v; sp.edit { putBoolean(KEY_NOTIFY, v) } }
 
+    private val _reminderMinutes = MutableStateFlow(sp.getInt(KEY_REMINDER, DEFAULT_REMINDER_MINUTES))
+    val reminderMinutes: StateFlow<Int> = _reminderMinutes
+    fun setReminderMinutes(minutes: Int) {
+        _reminderMinutes.value = minutes
+        sp.edit { putInt(KEY_REMINDER, minutes) }
+    }
+
+    private val _quietEnabled = MutableStateFlow(sp.getBoolean(KEY_QUIET, true))
+    val quietEnabled: StateFlow<Boolean> = _quietEnabled
+    fun setQuietEnabled(enabled: Boolean) {
+        _quietEnabled.value = enabled
+        sp.edit { putBoolean(KEY_QUIET, enabled) }
+    }
+
+    private val _quietHours = MutableStateFlow(
+        QuietHours(sp.getInt(KEY_QUIET_FROM, DEFAULT_QUIET_FROM), sp.getInt(KEY_QUIET_TO, DEFAULT_QUIET_TO)),
+    )
+    val quietHours: StateFlow<QuietHours> = _quietHours
+    fun setQuietHours(hours: QuietHours) {
+        _quietHours.value = hours
+        sp.edit {
+            putInt(KEY_QUIET_FROM, hours.from)
+            putInt(KEY_QUIET_TO, hours.to)
+        }
+    }
+
+    fun isQuietNow(): Boolean = _quietEnabled.value && _quietHours.value.contains(LocalTime.now())
+
     private val _interval = MutableStateFlow(sp.getInt(KEY_INTERVAL, 60))
     val intervalMinutes: StateFlow<Int> = _interval
     fun setInterval(v: Int) { _interval.value = v; sp.edit { putInt(KEY_INTERVAL, v) } }
@@ -166,6 +195,13 @@ class Settings(context: Context) {
         const val KEY_MODE = "mode"
         const val KEY_WEEK_PARITY = "week_parity"
         const val KEY_NOTIFY = "notify"
+        const val KEY_REMINDER = "reminder_minutes"
+        const val KEY_QUIET = "quiet"
+        const val KEY_QUIET_FROM = "quiet_from"
+        const val KEY_QUIET_TO = "quiet_to"
+        const val DEFAULT_REMINDER_MINUTES = 10
+        const val DEFAULT_QUIET_FROM = 23
+        const val DEFAULT_QUIET_TO = 7
         const val KEY_INTERVAL = "interval"
         const val KEY_TYPES = "types"
         const val KEY_CHANGES = "changes"

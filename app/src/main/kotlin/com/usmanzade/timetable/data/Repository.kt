@@ -1,20 +1,26 @@
 package com.usmanzade.timetable.data
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
 
 class Repository(filesDir: File) {
     private val cache = WeekStore(File(filesDir, "week-cache"))
     private val baselines = WeekStore(File(filesDir, "week-baseline"))
+
+    private val _revision = MutableStateFlow(0)
+    val revision: StateFlow<Int> = _revision
 
     fun cached(subject: Subject, monday: LocalDate): List<Lesson>? = cache.read(subject, monday)
 
@@ -30,7 +36,7 @@ class Repository(filesDir: File) {
                     if (!baselines.contains(subject, monday)) baselines.write(subject, monday, lessons)
                 }
             }
-        }
+        }.also { _revision.update { it + 1 } }
     }
 
     suspend fun downloadSemester(subject: Subject, onProgress: suspend (Float) -> Unit = {}) =

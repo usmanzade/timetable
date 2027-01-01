@@ -3,6 +3,7 @@ package com.usmanzade.timetable
 import android.app.Application
 import com.usmanzade.timetable.widget.TodayWidgetProvider
 import com.usmanzade.timetable.work.Notifier
+import com.usmanzade.timetable.work.Reminders
 import com.usmanzade.timetable.work.Scheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -17,10 +18,22 @@ class TimetableApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Graph.init(this)
-        Scheduler.apply(this)
         scope.launch { Graph.repo.prune() }
         keepWidgetsInSync()
         keepChannelNameTranslated()
+        keepRemindersInSync()
+    }
+
+    private fun keepRemindersInSync() {
+        val settings = Graph.settings
+        scope.launch {
+            settings.reminderMinutes.collect { Scheduler.apply(this@TimetableApp) }
+        }
+        scope.launch {
+            combine(settings.activeKey, settings.reminderMinutes, Graph.repo.revision, ::Triple).collect {
+                Reminders.reschedule(this@TimetableApp)
+            }
+        }
     }
 
     private fun keepWidgetsInSync() {
@@ -35,6 +48,6 @@ class TimetableApp : Application() {
     }
 
     private fun keepChannelNameTranslated() {
-        scope.launch { Graph.settings.language.collect { Notifier.createChannel(this@TimetableApp) } }
+        scope.launch { Graph.settings.language.collect { Notifier.createChannels(this@TimetableApp) } }
     }
 }

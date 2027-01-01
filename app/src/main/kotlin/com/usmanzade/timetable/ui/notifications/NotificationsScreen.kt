@@ -173,7 +173,7 @@ fun NotificationsScreen(bottomInset: Dp) {
                     Spacer(Modifier.height(6.dp))
                     Text(c.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "${Notifier.dateLabel(c.date, tr.ru)} · ${c.subjectName}",
+                        "${Notifier.dateLabel(c.date, tr)} · ${c.subjectName}",
                         fontSize = 13.sp,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )

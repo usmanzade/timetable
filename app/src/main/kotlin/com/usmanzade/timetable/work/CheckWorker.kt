@@ -5,22 +5,23 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.usmanzade.timetable.Graph
 import com.usmanzade.timetable.data.ChangeRecord
+import com.usmanzade.timetable.data.Lesson
 import com.usmanzade.timetable.data.SpbuTime
 import com.usmanzade.timetable.data.Subject
 import com.usmanzade.timetable.data.weekMonday
 import com.usmanzade.timetable.widget.TodayWidgetProvider
+import java.io.IOException
+import java.time.LocalDate
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.io.IOException
 
 class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = exclusive.withLock {
         Graph.init(applicationContext)
         val settings = Graph.settings
-        if (!settings.notifyEnabled.value) return Result.success()
-
         val favorites = settings.favorites.value
         val checked = favorites.count { check(it) }
+        Reminders.reschedule(applicationContext)
         TodayWidgetProvider.pushAll(applicationContext)
         val nothingLoaded = checked == 0 && favorites.isNotEmpty()
         if (nothingLoaded && runAttemptCount < MAX_RETRIES) Result.retry() else Result.success()
@@ -35,6 +36,12 @@ class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
         } catch (_: IOException) {
             return false
         }
+        if (Graph.settings.notifyEnabled.value) report(subject, today, fresh)
+        fresh.forEach { (monday, lessons) -> Graph.repo.saveBaseline(subject, monday, lessons) }
+        return true
+    }
+
+    private fun report(subject: Subject, today: LocalDate, fresh: Map<LocalDate, List<Lesson>>) {
         val records = fresh.flatMap { (monday, lessons) ->
             val baseline = Graph.repo.baseline(subject, monday) ?: return@flatMap emptyList()
             ChangeDiff.diff(baseline.filter { it.date >= today }, lessons.filter { it.date >= today })
@@ -42,10 +49,8 @@ class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
 
         if (records.isNotEmpty()) {
             Graph.settings.addChanges(records)
-            Notifier.show(applicationContext, records)
+            Notifier.show(applicationContext, subject.key)
         }
-        fresh.forEach { (monday, lessons) -> Graph.repo.saveBaseline(subject, monday, lessons) }
-        return true
     }
 
     private fun List<Change>.toRecords(subject: Subject): List<ChangeRecord> {
