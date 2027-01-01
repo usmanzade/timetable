@@ -13,7 +13,7 @@ class ScheduleTextTest {
         ScheduleText.of("26.Б07-мкн", dates.toList(), { if (it == monday) listOf(algebra) else emptyList() }, Tr(ru = true))
 
     @Test
-    fun `day lists lessons with place`() {
+    fun dayListsLessonsWithPlace() {
         assertEquals(
             "26.Б07-мкн\n\nПонедельник, 30 ноября\n11:15–12:45 · Алгебра. Часть 1, лекция · ауд. 310",
             textOf(monday),
@@ -21,17 +21,17 @@ class ScheduleTextTest {
     }
 
     @Test
-    fun `free day is spelled out`() {
+    fun freeDayIsSpelledOut() {
         assertEquals("26.Б07-мкн\n\nВторник, 1 декабря\nЗанятий нет", textOf(monday.plusDays(1)))
     }
 
     @Test
-    fun `week skips free days`() {
+    fun weekSkipsFreeDays() {
         assertEquals(textOf(monday), textOf(monday, monday.plusDays(1)))
     }
 
     @Test
-    fun `free week is spelled out`() {
+    fun freeWeekIsSpelledOut() {
         assertEquals("26.Б07-мкн\n\nНа этой неделе занятий нет", textOf(monday.plusDays(1), monday.plusDays(2)))
     }
 }

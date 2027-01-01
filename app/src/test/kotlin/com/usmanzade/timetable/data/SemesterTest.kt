@@ -11,17 +11,17 @@ class SemesterTest {
     private val autumn = Semester.of(firstWeek)
 
     @Test
-    fun `january belongs to the autumn semester`() {
+    fun januaryBelongsToTheAutumnSemester() {
         assertEquals(autumn, Semester.of(LocalDate.parse("2027-01-15")))
     }
 
     @Test
-    fun `february opens a new semester`() {
+    fun februaryOpensANewSemester() {
         assertEquals(LocalDate.parse("2027-02-01"), Semester.of(LocalDate.parse("2027-05-09")).start)
     }
 
     @Test
-    fun `parity follows the chosen starting point`() {
+    fun parityFollowsTheChosenStartingPoint() {
         val secondWeek = firstWeek.plusWeeks(1)
         assertFalse(autumn.isEvenWeek(firstWeek, WeekParity.FIRST_ODD))
         assertTrue(autumn.isEvenWeek(secondWeek, WeekParity.FIRST_ODD))
@@ -29,7 +29,7 @@ class SemesterTest {
     }
 
     @Test
-    fun `remaining weeks start from the current monday`() {
+    fun remainingWeeksStartFromTheCurrentMonday() {
         val mondays = autumn.mondaysFrom(LocalDate.parse("2027-01-20"))
         assertEquals(listOf("2027-01-18", "2027-01-25"), mondays.map { it.toString() })
     }

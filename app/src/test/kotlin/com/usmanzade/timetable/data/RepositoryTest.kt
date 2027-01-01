@@ -53,4 +53,16 @@ class RepositoryTest {
         assertNull(Repository(dir).cached(group, monday))
         assertTrue(Repository(dir).ageMillis(group, monday) < Long.MAX_VALUE)
     }
+
+    @Test
+    fun clearedCacheTakesNoSpaceAndKeepsBaselines() {
+        val repository = Repository(dir)
+        File(dir, "week-cache").mkdirs()
+        File(dir, "week-cache/group_1_$monday.json").writeText("[]")
+        repository.saveBaseline(group, monday, listOf(lesson()))
+        assertTrue(repository.cacheSize() > 0)
+        repository.clearCache()
+        assertEquals(0, repository.cacheSize())
+        assertEquals(listOf(lesson()), repository.baseline(group, monday))
+    }
 }

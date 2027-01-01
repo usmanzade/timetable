@@ -33,6 +33,31 @@ class Repository(filesDir: File) {
         }
     }
 
+    suspend fun downloadSemester(subject: Subject, onProgress: suspend (Float) -> Unit = {}) =
+        download(subject, remainingWeeks(), onProgress)
+
+    suspend fun downloadMissingWeeks(subject: Subject) =
+        download(subject, withContext(Dispatchers.IO) { remainingWeeks().filterNot { cache.contains(subject, it) } })
+
+    private suspend fun download(subject: Subject, mondays: List<LocalDate>, onProgress: suspend (Float) -> Unit = {}) {
+        val parts = mondays.chunked(WEEKS_PER_REQUEST)
+        parts.forEachIndexed { index, part ->
+            fetchWeeks(subject, part)
+            onProgress((index + 1f) / parts.size)
+        }
+    }
+
+    suspend fun remainingLessons(subject: Subject): List<Lesson> = withContext(Dispatchers.IO) {
+        val today = SpbuTime.today()
+        remainingWeeks().flatMap { cache.read(subject, it).orEmpty() }.filter { it.date >= today }
+    }
+
+    private fun remainingWeeks(): List<LocalDate> = SpbuTime.today().let { Semester.of(it).mondaysFrom(it) }
+
+    fun cacheSize(): Long = cache.size()
+
+    fun clearCache() = cache.clear()
+
     fun baseline(subject: Subject, monday: LocalDate): List<Lesson>? = baselines.read(subject, monday)
 
     fun saveBaseline(subject: Subject, monday: LocalDate, lessons: List<Lesson>) =
@@ -54,6 +79,7 @@ class Repository(filesDir: File) {
     private companion object {
         const val LAST_DAY_OFFSET = 6L
         const val KEPT_PAST_WEEKS = 26L
+        const val WEEKS_PER_REQUEST = 6
     }
 }
 
@@ -98,6 +124,8 @@ private class WeekStore(private val dir: File) {
     fun forget(subject: Subject) = removeIf { it.startsWith("${subject.key}_") }
 
     fun clear() = removeIf { true }
+
+    fun size(): Long = dir.listFiles().orEmpty().sumOf { it.length() }
 
     fun removeBefore(monday: LocalDate) {
         val oldest = monday.toString()

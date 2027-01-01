@@ -36,6 +36,11 @@ object Scheduler {
         WorkManager.getInstance(context).enqueueUniqueWork(MANUAL_CHECK, ExistingWorkPolicy.KEEP, request)
     }
 
+    fun downloadSemester(context: Context) {
+        val request = OneTimeWorkRequestBuilder<SemesterWorker>().setConstraints(online).build()
+        WorkManager.getInstance(context).enqueueUniqueWork(SemesterWorker.NAME, ExistingWorkPolicy.KEEP, request)
+    }
+
     fun refreshWidgets(context: Context) {
         val request = OneTimeWorkRequestBuilder<WidgetWorker>().setConstraints(online).build()
         WorkManager.getInstance(context).enqueueUniqueWork(WIDGET_REFRESH, ExistingWorkPolicy.APPEND_OR_REPLACE, request)

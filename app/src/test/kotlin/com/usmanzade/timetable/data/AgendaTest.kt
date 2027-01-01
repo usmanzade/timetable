@@ -13,32 +13,32 @@ class AgendaTest {
     private fun at(time: String) = LocalDateTime.parse("${MONDAY}T$time:00")
 
     @Test
-    fun `running lesson stays next until it ends`() {
+    fun runningLessonStaysNextUntilItEnds() {
         assertEquals(morning, Agenda.next(listOf(evening, morning), at("10:00"))?.lesson)
         assertEquals(evening, Agenda.next(listOf(evening, morning), at("11:05"))?.lesson)
         assertNull(Agenda.next(listOf(evening, morning), at("18:00")))
     }
 
     @Test
-    fun `cancelled and all day lessons are never next`() {
+    fun cancelledAndAllDayLessonsAreNeverNext() {
         val lessons = listOf(morning.copy(cancelled = true), morning.copy(allDay = true), evening)
         assertEquals(evening, Agenda.next(lessons, at("08:00"))?.lesson)
     }
 
     @Test
-    fun `parallel lessons are counted`() {
+    fun parallelLessonsAreCounted() {
         val lessons = listOf(morning, morning.copy(subject = "Английский"), evening)
         assertEquals(1, Agenda.next(lessons, at("08:00"))?.parallel)
     }
 
     @Test
-    fun `gap is measured from the latest end`() {
+    fun gapIsMeasuredFromTheLatestEnd() {
         val long = lesson(subject = "Практика", start = "09:30", end = "13:00")
         assertEquals(mapOf(evening to Duration.ofMinutes(145)), Agenda.gaps(listOf(morning, long, evening)))
     }
 
     @Test
-    fun `short breaks are not gaps`() {
+    fun shortBreaksAreNotGaps() {
         assertEquals(emptyMap(), Agenda.gaps(listOf(morning, lesson(start = "11:15", end = "12:45"))))
     }
 }

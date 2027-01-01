@@ -195,6 +195,11 @@ fun SettingsScreen(bottomInset: Dp) {
             }
 
             item {
+                SmallTitle(tr("Расписание без сети", "Offline timetable"))
+                Card(cardMod, cornerRadius = 18.dp, insideMargin = PaddingValues(0.dp)) { StorageSettings() }
+            }
+
+            item {
                 SmallTitle(tr("О приложении", "About"))
                 Card(cardMod, cornerRadius = 18.dp, insideMargin = PaddingValues(0.dp)) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
