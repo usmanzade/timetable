@@ -2,4 +2,5 @@
     <string name="app_name">Timetable</string>
     <string name="widget_description">Today\'s classes</string>
     <string name="next_lesson">Next class</string>
+    <string name="next_widget_description">The nearest class: time, subject and place</string>
 </resources>

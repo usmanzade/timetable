@@ -5,13 +5,24 @@ import com.usmanzade.timetable.data.Agenda
 import com.usmanzade.timetable.data.NextLesson
 import com.usmanzade.timetable.data.SpbuTime
 import com.usmanzade.timetable.data.weekMonday
+import java.time.LocalDate
 
-private const val NEXT_LESSON_WEEKS = 2
+object NextLessonSource {
+    private fun weeks(): List<LocalDate> = SpbuTime.today().weekMonday().let { listOf(it, it.plusWeeks(1)) }
 
-fun nextLesson(): NextLesson? {
-    val subject = Graph.settings.activeSubject() ?: return null
-    val now = SpbuTime.now()
-    val monday = now.toLocalDate().weekMonday()
-    val lessons = List(NEXT_LESSON_WEEKS) { Graph.repo.cached(subject, monday.plusWeeks(it.toLong())).orEmpty() }.flatten()
-    return Agenda.next(lessons, now)
+    fun find(): NextLesson? {
+        val subject = Graph.settings.activeSubject() ?: return null
+        val lessons = weeks().flatMap { Graph.repo.cached(subject, it).orEmpty() }
+        return Agenda.next(lessons, SpbuTime.now())
+    }
+
+    fun isLoaded(): Boolean {
+        val subject = Graph.settings.activeSubject() ?: return false
+        return weeks().all { Graph.repo.cached(subject, it) != null }
+    }
+
+    fun staleWeeks(): List<WidgetWeek> {
+        val subject = Graph.settings.activeSubject() ?: return emptyList()
+        return weeks().filter { WidgetData.isStale(subject, it) }.map { WidgetWeek(subject, it) }
+    }
 }

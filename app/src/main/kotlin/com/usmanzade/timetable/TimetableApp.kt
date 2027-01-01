@@ -1,6 +1,7 @@
 package com.usmanzade.timetable
 
 import android.app.Application
+import com.usmanzade.timetable.widget.NextLessonWidgetProvider
 import com.usmanzade.timetable.widget.TodayWidgetProvider
 import com.usmanzade.timetable.work.Notifier
 import com.usmanzade.timetable.work.Reminders
@@ -22,6 +23,7 @@ class TimetableApp : Application() {
         keepWidgetsInSync()
         keepChannelNameTranslated()
         keepRemindersInSync()
+        keepNextLessonInSync()
         scope.launch { Graph.settings.favorites.collect { Shortcuts.update(this@TimetableApp, it) } }
     }
 
@@ -44,6 +46,15 @@ class TimetableApp : Application() {
         scope.launch {
             combine(subjects, appearance, ::Pair).drop(1).collect {
                 TodayWidgetProvider.refresh(this@TimetableApp, TodayWidgetProvider.widgetIds(this@TimetableApp))
+            }
+        }
+    }
+
+    private fun keepNextLessonInSync() {
+        val settings = Graph.settings
+        scope.launch {
+            combine(settings.activeKey, settings.language, Graph.repo.revision, ::Triple).collect {
+                NextLessonWidgetProvider.push(this@TimetableApp)
             }
         }
     }

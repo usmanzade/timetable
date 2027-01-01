@@ -31,7 +31,7 @@ class NextLessonTile : TileService() {
 
     override fun onStartListening() {
         refresh = CoroutineScope(Dispatchers.Main).launch {
-            val next = withContext(Dispatchers.IO) { nextLesson() }
+            val next = withContext(Dispatchers.IO) { NextLessonSource.find() }
             qsTile?.let { show(it, next?.lesson) }
         }
     }

@@ -32,8 +32,10 @@ object WidgetData {
         val state = WidgetPrefs.get(context, id)
         val subject = WidgetPrefs.resolveSubject(state) ?: return null
         val monday = WidgetPrefs.range(state).start.weekMonday()
-        return WidgetWeek(subject, monday).takeIf { Graph.repo.ageMillis(subject, monday) > STALE_MS }
+        return WidgetWeek(subject, monday).takeIf { isStale(subject, monday) }
     }
+
+    fun isStale(subject: Subject, monday: LocalDate): Boolean = Graph.repo.ageMillis(subject, monday) > STALE_MS
 
     fun items(context: Context, id: Int): List<WidgetItem> {
         val state = WidgetPrefs.get(context, id)

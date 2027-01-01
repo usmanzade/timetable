@@ -2,4 +2,5 @@
     <string name="app_name">Расписание</string>
     <string name="widget_description">Занятия на сегодня</string>
     <string name="next_lesson">Следующая пара</string>
+    <string name="next_widget_description">Ближайшее занятие: время, предмет и место</string>
 </resources>
