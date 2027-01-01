@@ -21,8 +21,9 @@ class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
 
         val favorites = settings.favorites.value
         val checked = favorites.count { check(it) }
-        TodayWidgetProvider.refreshAll(applicationContext)
-        if (checked == 0 && favorites.isNotEmpty()) Result.retry() else Result.success()
+        TodayWidgetProvider.pushAll(applicationContext)
+        val nothingLoaded = checked == 0 && favorites.isNotEmpty()
+        if (nothingLoaded && runAttemptCount < MAX_RETRIES) Result.retry() else Result.success()
     }
 
     private suspend fun check(subject: Subject): Boolean {
@@ -66,6 +67,7 @@ class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
 
     private companion object {
         const val WEEKS_AHEAD = 4
+        const val MAX_RETRIES = 3
         val exclusive = Mutex()
     }
 }

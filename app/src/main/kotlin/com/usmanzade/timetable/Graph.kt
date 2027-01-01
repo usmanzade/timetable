@@ -10,8 +10,10 @@ object Graph {
     lateinit var repo: Repository
         private set
 
+    @Volatile
     private var ready = false
 
+    @Synchronized
     fun init(context: Context) {
         if (ready) return
         val app = context.applicationContext

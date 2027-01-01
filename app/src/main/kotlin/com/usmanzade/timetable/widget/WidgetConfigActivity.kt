@@ -74,8 +74,8 @@ class WidgetConfigActivity : ComponentActivity() {
                         initialKey = initial.subjectKey,
                         initialWeek = initial.week,
                         onDone = { key, week ->
-                            WidgetPrefs.save(this, id, key, week, 0)
-                            TodayWidgetProvider.launchUpdate(this, intArrayOf(id))
+                            WidgetPrefs.save(this, id, WidgetPrefs.State(key, week, offset = 0))
+                            TodayWidgetProvider.refresh(applicationContext, intArrayOf(id))
                             setResult(Activity.RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
                             finish()
                         },

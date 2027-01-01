@@ -5,27 +5,29 @@ import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
+import com.usmanzade.timetable.R
 
 class LessonsRemoteService : RemoteViewsService() {
-    override fun onGetViewFactory(intent: Intent): RemoteViewsFactory = Factory(applicationContext, intent)
+    override fun onGetViewFactory(intent: Intent): RemoteViewsFactory = Factory(
+        context = applicationContext,
+        id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID),
+    )
 
-    private class Factory(private val ctx: Context, intent: Intent) : RemoteViewsFactory {
-        private val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+    private class Factory(private val context: Context, private val id: Int) : RemoteViewsFactory {
         private var items: List<WidgetItem> = emptyList()
 
-        override fun onCreate() {}
-        override fun onDestroy() {}
+        override fun onCreate() = Unit
+        override fun onDestroy() = Unit
 
         override fun onDataSetChanged() {
-            items = WidgetData.items(ctx, id, allowNetwork = true)
+            items = WidgetData.items(context, id)
         }
 
         override fun getCount(): Int = items.size
 
-        override fun getViewAt(position: Int): RemoteViews {
-            val item = items.getOrNull(position) ?: return RemoteViews(ctx.packageName, com.usmanzade.timetable.R.layout.widget_item)
-            return WidgetData.view(ctx, item)
-        }
+        override fun getViewAt(position: Int): RemoteViews =
+            items.getOrNull(position)?.let { WidgetData.view(context, it) }
+                ?: RemoteViews(context.packageName, R.layout.widget_item)
 
         override fun getLoadingView(): RemoteViews? = null
         override fun getViewTypeCount(): Int = 1
