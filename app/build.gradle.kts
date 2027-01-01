@@ -85,4 +85,5 @@ dependencies {
     implementation(libs.miuix.preference)
     implementation(libs.miuix.icons)
     implementation(libs.miuix.blur)
+    testImplementation(libs.kotlin.test.junit)
 }
