@@ -44,6 +44,9 @@ jobs:
             echo "No keystore secret: release will be signed with the debug key"
           fi
 
+      - name: Run unit tests and lint
+        run: ./gradlew testReleaseUnitTest lintRelease --stacktrace
+
       - name: Build release APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
