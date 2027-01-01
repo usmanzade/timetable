@@ -3,6 +3,7 @@ package com.usmanzade.timetable.data
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import java.io.IOException
 import java.time.LocalDate
 
 sealed interface EducatorResolution {
@@ -12,23 +13,30 @@ sealed interface EducatorResolution {
 }
 
 object EducatorMatch {
-    private class Parsed(val surname: String, val initials: List<Char>)
+    private const val MAX_VERIFIED_CANDIDATES = 12
 
-    private fun norm(s: String) = s.lowercase().replace('ё', 'е')
+    private class Candidates(val people: List<EducatorInfo>, val exact: Boolean)
 
-    private fun parse(name: String): Parsed? {
-        val t = name.replace(".", " ").replace(",", " ").split(" ").map { it.trim() }.filter { it.isNotEmpty() }
-        if (t.isEmpty()) return null
-        return Parsed(norm(t[0]), t.drop(1).map { norm(it).first() })
+    private enum class Evidence { NONE, SAME_TIME, SAME_LESSON }
+
+    private data class PersonName(val surname: String, val initials: List<Char>) {
+        fun sameSurname(other: PersonName) = surname.normalized() == other.surname.normalized()
+
+        fun matches(other: PersonName) = sameSurname(other) && other.initials.take(initials.size) == initials
     }
 
-    private fun sameSurname(p: Parsed, e: EducatorInfo) = parse(e.name)?.surname == p.surname
+    private fun String.normalized() = lowercase().replace('ё', 'е')
 
-    private fun strictMatches(p: Parsed, found: Collection<EducatorInfo>): List<EducatorInfo> =
-        found.filter { e ->
-            val q = parse(e.name) ?: return@filter false
-            q.surname == p.surname && (p.initials.isEmpty() || q.initials.take(p.initials.size) == p.initials)
-        }
+    private fun parse(name: String): PersonName? {
+        val tokens = name.substringBefore(',').split(' ', '.').filter { it.isNotBlank() }
+        if (tokens.isEmpty()) return null
+        val abbreviated = tokens.drop(1).takeLastWhile { it.length == 1 }
+        val surnameSize = if (abbreviated.isEmpty()) 1 else tokens.size - abbreviated.size
+        return PersonName(
+            surname = tokens.take(surnameSize).joinToString(" "),
+            initials = tokens.drop(surnameSize).map { it.normalized().first() },
+        )
+    }
 
     suspend fun resolve(
         name: String,
@@ -36,67 +44,65 @@ object EducatorMatch {
         search: suspend (String) -> List<EducatorInfo>,
         eventsOf: suspend (EducatorInfo, LocalDate, LocalDate) -> List<Lesson>,
     ): EducatorResolution {
-        val p = parse(name) ?: return EducatorResolution.Failed
-        val cap = { c: Char -> c.uppercaseChar() }
-        val queries = buildList {
-            if (p.initials.size >= 2) add("${name.trim().split(" ", ".", ",").first()} ${cap(p.initials[0])} ${cap(p.initials[1])}")
-            if (p.initials.isNotEmpty()) add("${name.trim().split(" ", ".", ",").first()} ${cap(p.initials[0])}")
-            if (p.initials.size >= 2) add("${name.trim().split(" ", ".", ",").first()} ${cap(p.initials[1])}")
-            add(name.trim().split(" ", ".", ",").first())
-        }.distinct()
-
-        val all = LinkedHashMap<Long, EducatorInfo>()
-        var anySuccess = false
-        for (q in queries) {
-            try {
-                search(q).also { anySuccess = true }.forEach { all.putIfAbsent(it.id, it) }
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                continue
-            }
-
-            if (lesson == null && strictMatches(p, all.values).size == 1) break
+        val person = parse(name) ?: return EducatorResolution.Failed
+        val found = findCandidates(person, search)
+        val candidates = found.people
+        return when {
+            candidates.isEmpty() -> EducatorResolution.Failed
+            found.exact && candidates.size == 1 -> EducatorResolution.One(candidates.single())
+            lesson == null -> EducatorResolution.Many(candidates)
+            else -> verify(candidates, lesson, eventsOf)
         }
-        if (!anySuccess) return EducatorResolution.Failed
-
-        val strict = strictMatches(p, all.values)
-        val pool = strict.ifEmpty { all.values.filter { sameSurname(p, it) } }
-        if (pool.isEmpty()) return EducatorResolution.Failed
-        if (pool.size == 1 && strict.size == 1) return EducatorResolution.One(pool.first())
-
-        if (lesson != null) {
-            val monday = lesson.date.weekMonday()
-            val checked = coroutineScope {
-                pool.take(10).map { e ->
-                    async {
-                        val events = try {
-                            eventsOf(e, monday, monday.plusDays(6))
-                        } catch (x: kotlinx.coroutines.CancellationException) {
-                            throw x
-                        } catch (x: Exception) {
-                            emptyList()
-                        }
-                        e to score(lesson, events)
-                    }
-                }.awaitAll()
-            }
-            val strong = checked.filter { it.second == 2 }.map { it.first }
-            val weak = checked.filter { it.second == 1 }.map { it.first }
-            val verified = strong.ifEmpty { weak }
-            if (verified.size == 1) return EducatorResolution.One(verified.first())
-            if (verified.size > 1) return EducatorResolution.Many(verified)
-        }
-        return if (pool.size == 1) EducatorResolution.One(pool.first()) else EducatorResolution.Many(pool.toList())
     }
 
-    private fun score(lesson: Lesson, events: List<Lesson>): Int {
-        var best = 0
-        for (ev in events) {
-            if (ev.start != lesson.start || ev.end != lesson.end) continue
-            val sameTitle = norm(ev.subject) == norm(lesson.subject) || norm(ev.title) == norm(lesson.title)
-            best = maxOf(best, if (sameTitle) 2 else 1)
+    private suspend fun findCandidates(
+        person: PersonName,
+        search: suspend (String) -> List<EducatorInfo>,
+    ): Candidates {
+        val queries = listOfNotNull(
+            person.initials.firstOrNull()?.let { "${person.surname} ${it.uppercaseChar()}" },
+            person.surname,
+        )
+        var namesakes = emptyList<EducatorInfo>()
+        for (query in queries) {
+            val found = try {
+                search(query)
+            } catch (_: IOException) {
+                continue
+            }
+            val matched = found.filter { parse(it.shortName)?.let(person::matches) == true }
+            if (matched.isNotEmpty()) return Candidates(matched, exact = true)
+            namesakes = found.filter { parse(it.shortName)?.let(person::sameSurname) == true }
         }
-        return best
+        return Candidates(namesakes, exact = false)
+    }
+
+    private suspend fun verify(
+        candidates: List<EducatorInfo>,
+        lesson: Lesson,
+        eventsOf: suspend (EducatorInfo, LocalDate, LocalDate) -> List<Lesson>,
+    ): EducatorResolution {
+        val evidence = coroutineScope {
+            candidates.take(MAX_VERIFIED_CANDIDATES).map { candidate ->
+                async {
+                    val events = try {
+                        eventsOf(candidate, lesson.date, lesson.date)
+                    } catch (_: IOException) {
+                        emptyList()
+                    }
+                    candidate to (events.maxOfOrNull { evidence(lesson, it) } ?: Evidence.NONE)
+                }
+            }.awaitAll()
+        }
+        val strongest = evidence.maxOf { it.second }
+        if (strongest == Evidence.NONE) return EducatorResolution.Many(candidates)
+        val verified = evidence.filter { it.second == strongest }.map { it.first }
+        return verified.singleOrNull()?.let(EducatorResolution::One) ?: EducatorResolution.Many(verified)
+    }
+
+    private fun evidence(lesson: Lesson, event: Lesson): Evidence = when {
+        event.start != lesson.start || event.end != lesson.end -> Evidence.NONE
+        event.subject.normalized() == lesson.subject.normalized() -> Evidence.SAME_LESSON
+        else -> Evidence.SAME_TIME
     }
 }

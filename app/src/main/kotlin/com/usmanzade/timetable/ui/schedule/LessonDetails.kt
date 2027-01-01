@@ -76,13 +76,9 @@ fun LessonDetailsDialog(show: Boolean, lesson: Lesson?, onDismiss: () -> Unit) {
                 }
             }
 
-            if (l.educators.isNotBlank() || l.educatorRefs.isNotEmpty()) {
+            val names = l.educatorNames.ifEmpty { fallbackNames }
+            if (names.isNotEmpty()) {
                 Section(tr("Преподаватель", "Educator")) {
-                    val names = if (l.educatorRefs.isNotEmpty()) {
-                        l.educatorRefs.map { it.name.ifBlank { l.educators } }
-                    } else {
-                        fallbackNames
-                    }
                     names.forEach { name ->
                         LinkText(name) {
                             onDismiss()
