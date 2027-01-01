@@ -22,6 +22,7 @@ class TimetableApp : Application() {
         keepWidgetsInSync()
         keepChannelNameTranslated()
         keepRemindersInSync()
+        scope.launch { Graph.settings.favorites.collect { Shortcuts.update(this@TimetableApp, it) } }
     }
 
     private fun keepRemindersInSync() {

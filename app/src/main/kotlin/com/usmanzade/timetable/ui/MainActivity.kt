@@ -47,10 +47,16 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestTab(intent: Intent) {
+        val subjectKey = intent.getStringExtra(EXTRA_SUBJECT)
+        if (Graph.settings.favorites.value.any { it.key == subjectKey }) {
+            Graph.settings.setActive(subjectKey)
+            requestedTab.value = AppTab.SCHEDULE.ordinal
+        }
         if (intent.hasExtra(EXTRA_TAB)) requestedTab.value = intent.getIntExtra(EXTRA_TAB, AppTab.SCHEDULE.ordinal)
     }
 
     companion object {
         const val EXTRA_TAB = "tab"
+        const val EXTRA_SUBJECT = "subject"
     }
 }
