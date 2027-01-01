@@ -45,6 +45,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -89,6 +90,7 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.DropdownItem
@@ -131,7 +133,7 @@ fun ScheduleScreen(bottomInset: Dp, onAdd: () -> Unit) {
         ScheduleTopBar(
             showToday = selected != today.toString(),
             refreshing = holder?.loading == true,
-            actions = if (subject == null || holder == null) emptyList() else shareActions(subject, holder, LocalDate.parse(selected)),
+            actions = if (subject == null || holder == null) emptyList() else scheduleActions(subject, holder, LocalDate.parse(selected)),
             onToday = { selected = today.toString() },
             onRefresh = { refreshTick++ },
         )
@@ -156,9 +158,22 @@ fun ScheduleScreen(bottomInset: Dp, onAdd: () -> Unit) {
 }
 
 @Composable
-private fun shareActions(subject: Subject, holder: ScheduleHolder, date: LocalDate): List<DropdownItem> {
+private fun scheduleActions(subject: Subject, holder: ScheduleHolder, date: LocalDate): List<DropdownItem> {
     val tr = LocalTr.current
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var exporting by remember { mutableStateOf(false) }
+
+    fun addToCalendar() {
+        exporting = true
+        scope.launch {
+            try {
+                exportCalendar(context, subject, tr)
+            } finally {
+                exporting = false
+            }
+        }
+    }
 
     fun share(dates: List<LocalDate>) =
         shareText(context, ScheduleText.of(subject.displayName, dates, holder::lessonsOn, tr))
@@ -167,6 +182,12 @@ private fun shareActions(subject: Subject, holder: ScheduleHolder, date: LocalDa
     return listOf(
         DropdownItem(tr("Поделиться днём", "Share day"), enabled = loaded, onClick = { share(listOf(date)) }),
         DropdownItem(tr("Поделиться неделей", "Share week"), enabled = loaded, onClick = { share(date.weekDays()) }),
+        DropdownItem(
+            tr("Добавить в календарь", "Add to calendar"),
+            summary = tr("Занятия до конца семестра", "Classes until the end of the semester"),
+            enabled = !exporting,
+            onClick = ::addToCalendar,
+        ),
     )
 }
 

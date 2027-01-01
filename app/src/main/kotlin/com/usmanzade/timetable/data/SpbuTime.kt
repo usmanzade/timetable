@@ -1,6 +1,7 @@
 package com.usmanzade.timetable.data
 
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -11,6 +12,7 @@ object SpbuTime {
 
     fun today(): LocalDate = LocalDate.now(zone)
     fun now(): LocalDateTime = LocalDateTime.now(zone)
+    fun instantOf(time: LocalDateTime): Instant = time.atZone(zone).toInstant()
 }
 
 private const val DAYS_IN_WEEK = 7
