@@ -30,6 +30,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.usmanzade.timetable.ui.LocalTr
+import top.yukonga.miuix.kmp.basic.DropdownEntry
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
@@ -38,11 +40,19 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.Favorites
 import top.yukonga.miuix.kmp.icon.extended.FavoritesFill
+import top.yukonga.miuix.kmp.icon.extended.More
 import top.yukonga.miuix.kmp.icon.extended.Refresh
+import top.yukonga.miuix.kmp.menu.OverlayIconDropdownMenu
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
-fun ScheduleTopBar(showToday: Boolean, refreshing: Boolean, onToday: () -> Unit, onRefresh: () -> Unit) {
+fun ScheduleTopBar(
+    showToday: Boolean,
+    refreshing: Boolean,
+    actions: List<DropdownItem>,
+    onToday: () -> Unit,
+    onRefresh: () -> Unit,
+) {
     val tr = LocalTr.current
     val colors = MiuixTheme.colorScheme
     Box(
@@ -66,8 +76,13 @@ fun ScheduleTopBar(showToday: Boolean, refreshing: Boolean, onToday: () -> Unit,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.align(Alignment.Center),
         )
-        Box(Modifier.align(Alignment.CenterEnd).padding(end = 4.dp)) {
+        Row(Modifier.align(Alignment.CenterEnd).padding(end = 4.dp)) {
             RefreshButton(refreshing, onRefresh)
+            if (actions.isNotEmpty()) {
+                OverlayIconDropdownMenu(entry = DropdownEntry(actions)) {
+                    Icon(MiuixIcons.More, contentDescription = tr("Ещё", "More"), tint = colors.onSurface)
+                }
+            }
         }
     }
 }

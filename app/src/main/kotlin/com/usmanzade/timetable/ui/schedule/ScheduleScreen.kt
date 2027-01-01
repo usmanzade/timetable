@@ -72,13 +72,16 @@ import com.usmanzade.timetable.classCount
 import com.usmanzade.timetable.data.Agenda
 import com.usmanzade.timetable.data.CalendarMode
 import com.usmanzade.timetable.data.Lesson
+import com.usmanzade.timetable.data.ScheduleText
 import com.usmanzade.timetable.data.SpbuTime
 import com.usmanzade.timetable.data.Subject
+import com.usmanzade.timetable.data.weekDays
 import com.usmanzade.timetable.data.weekMonday
 import com.usmanzade.timetable.locale
 import com.usmanzade.timetable.ui.LocalTr
 import com.usmanzade.timetable.ui.isTablet
 import com.usmanzade.timetable.ui.isTwoPane
+import com.usmanzade.timetable.ui.shareText
 import com.usmanzade.timetable.work.Scheduler
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -88,6 +91,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
@@ -127,6 +131,7 @@ fun ScheduleScreen(bottomInset: Dp, onAdd: () -> Unit) {
         ScheduleTopBar(
             showToday = selected != today.toString(),
             refreshing = holder?.loading == true,
+            actions = if (subject == null || holder == null) emptyList() else shareActions(subject, holder, LocalDate.parse(selected)),
             onToday = { selected = today.toString() },
             onRefresh = { refreshTick++ },
         )
@@ -148,6 +153,21 @@ fun ScheduleScreen(bottomInset: Dp, onAdd: () -> Unit) {
             )
         }
     }
+}
+
+@Composable
+private fun shareActions(subject: Subject, holder: ScheduleHolder, date: LocalDate): List<DropdownItem> {
+    val tr = LocalTr.current
+    val context = LocalContext.current
+
+    fun share(dates: List<LocalDate>) =
+        shareText(context, ScheduleText.of(subject.displayName, dates, holder::lessonsOn, tr))
+
+    val loaded = holder.isLoaded(date)
+    return listOf(
+        DropdownItem(tr("Поделиться днём", "Share day"), enabled = loaded, onClick = { share(listOf(date)) }),
+        DropdownItem(tr("Поделиться неделей", "Share week"), enabled = loaded, onClick = { share(date.weekDays()) }),
+    )
 }
 
 @Composable

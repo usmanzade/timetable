@@ -13,4 +13,8 @@ object SpbuTime {
     fun now(): LocalDateTime = LocalDateTime.now(zone)
 }
 
+private const val DAYS_IN_WEEK = 7
+
+fun LocalDate.weekDays(): List<LocalDate> = List(DAYS_IN_WEEK) { weekMonday().plusDays(it.toLong()) }
+
 fun LocalDate.weekMonday(): LocalDate = with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
