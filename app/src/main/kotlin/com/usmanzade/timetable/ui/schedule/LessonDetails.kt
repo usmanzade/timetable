@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -125,6 +127,9 @@ private fun LinkText(value: String, onClick: () -> Unit) {
         fontWeight = FontWeight.Medium,
         color = MiuixTheme.colorScheme.primary,
         textDecoration = TextDecoration.Underline,
-        modifier = Modifier.padding(vertical = 3.dp).clickable(onClick = onClick),
+        modifier = Modifier
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .wrapContentHeight(),
     )
 }

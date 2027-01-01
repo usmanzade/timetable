@@ -67,6 +67,8 @@ data class Lesson(
     }
     val title: String get() = if (type == null) subject else subject.substringBeforeLast(TYPE_SEPARATOR)
     val category: LessonCategory get() = categoryOf(type)
+
+    fun isRunning(now: LocalDateTime): Boolean = !cancelled && !allDay && now in startDt..endDt
 }
 
 private const val TYPE_SEPARATOR = ", "

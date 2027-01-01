@@ -16,6 +16,7 @@ import com.usmanzade.timetable.R
 import com.usmanzade.timetable.Tr
 import com.usmanzade.timetable.data.ChangeRecord
 import com.usmanzade.timetable.label
+import com.usmanzade.timetable.ui.AppTab
 import com.usmanzade.timetable.ui.MainActivity
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -61,7 +62,7 @@ object Notifier {
                     if (it.detail.isNotBlank()) " (${it.detail})" else ""
             }
             val open = Intent(context, MainActivity::class.java).apply {
-                putExtra(MainActivity.EXTRA_TAB, 2)
+                putExtra(MainActivity.EXTRA_TAB, AppTab.NOTIFICATIONS.ordinal)
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             }
             val pi = PendingIntent.getActivity(

@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestTab(intent: Intent) {
-        if (intent.hasExtra(EXTRA_TAB)) requestedTab.value = intent.getIntExtra(EXTRA_TAB, 0)
+        if (intent.hasExtra(EXTRA_TAB)) requestedTab.value = intent.getIntExtra(EXTRA_TAB, AppTab.SCHEDULE.ordinal)
     }
 
     companion object {

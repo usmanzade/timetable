@@ -3,7 +3,9 @@ package com.usmanzade.timetable.data
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class LessonTest {
     @Test
@@ -19,6 +21,15 @@ class LessonTest {
         assertEquals("Государство, право", lesson.title)
         assertNull(lesson.type)
         assertEquals(LessonCategory.OTHER, lesson.category)
+    }
+
+    @Test
+    fun lessonRunsFromFirstToLastMinuteUnlessCancelled() {
+        val lesson = lesson()
+        assertTrue(lesson.isRunning(lesson.startDt))
+        assertTrue(lesson.isRunning(lesson.endDt))
+        assertFalse(lesson.isRunning(lesson.endDt.plusSeconds(1)))
+        assertFalse(lesson.copy(cancelled = true).isRunning(lesson.startDt))
     }
 
     @Test

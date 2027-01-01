@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
@@ -28,11 +29,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -50,8 +51,6 @@ import com.usmanzade.timetable.ui.LocalTr
 import com.usmanzade.timetable.work.Scheduler
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
@@ -64,7 +63,9 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import java.io.IOException
 
 private sealed interface GStep {
     data object Divisions : GStep
@@ -76,13 +77,13 @@ private sealed interface GStep {
 private sealed interface Load<out T> {
     data object Loading : Load<Nothing>
     data class Ok<T>(val value: T) : Load<T>
-    data class Err(val message: String) : Load<Nothing>
+    data object Err : Load<Nothing>
 }
 
 @Composable
 fun AddSubjectScreen(onClose: () -> Unit, onAdded: () -> Unit) {
     val tr = LocalTr.current
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     var tabIndex by remember { mutableIntStateOf(0) }
     var step by remember { mutableStateOf<GStep>(GStep.Divisions) }
 
@@ -150,23 +151,21 @@ private fun <T> Loader(
         state = Load.Loading
         state = try {
             Load.Ok(fetch())
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Load.Err(e.message ?: "error")
+        } catch (_: IOException) {
+            Load.Err
         }
     }
     when (val s = state) {
         Load.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             InfiniteProgressIndicator(color = MiuixTheme.colorScheme.primary)
         }
-        is Load.Err -> Column(
+        Load.Err -> Column(
             Modifier.fillMaxSize().padding(32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
             Text(tr("Не удалось загрузить данные", "Couldn't load data"), fontWeight = FontWeight.SemiBold)
-            Text(s.message, fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            Text(tr("Проверьте соединение и попробуйте ещё раз", "Check your connection and try again"), fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
             Spacer(Modifier.height(14.dp))
             Button(onClick = { attempt++ }) { Text(tr("Повторить", "Retry")) }
         }
@@ -247,7 +246,7 @@ private fun depth(s: GStep): Int = when (s) {
 }
 
 @Composable
-private fun ListScreen(title: String, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+private fun ListScreen(title: String, content: LazyListScope.() -> Unit) {
     Column(Modifier.fillMaxSize()) {
         Text(
             text = title,
@@ -271,7 +270,6 @@ private fun EducatorSearch(onPick: (EducatorInfo) -> Unit) {
     val tr = LocalTr.current
     val state = rememberTextFieldState()
     var results by remember { mutableStateOf<Load<List<EducatorInfo>>?>(null) }
-    val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         snapshotFlow { state.text.toString().trim() }.collectLatest { q ->
@@ -283,10 +281,8 @@ private fun EducatorSearch(onPick: (EducatorInfo) -> Unit) {
             results = Load.Loading
             results = try {
                 Load.Ok(SpbuApi.searchEducators(q))
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Load.Err(e.message ?: "error")
+            } catch (_: IOException) {
+                Load.Err
             }
         }
     }
@@ -308,8 +304,8 @@ private fun EducatorSearch(onPick: (EducatorInfo) -> Unit) {
             Load.Loading -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
                 InfiniteProgressIndicator(color = MiuixTheme.colorScheme.primary)
             }
-            is Load.Err -> Text(
-                tr("Не удалось выполнить поиск: ", "Search failed: ") + r.message,
+            Load.Err -> Text(
+                tr("Не удалось выполнить поиск. Проверьте соединение.", "Search failed. Check your connection."),
                 color = MiuixTheme.colorScheme.error,
                 modifier = Modifier.padding(24.dp),
             )
@@ -322,9 +318,9 @@ private fun EducatorSearch(onPick: (EducatorInfo) -> Unit) {
                 )
             } else {
                 LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
-                    items(r.value) { e ->
+                    items(r.value, key = { it.id }) { e ->
                         Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), cornerRadius = 16.dp) {
-                            ArrowPreference(title = e.name, onClick = { scope.launch { onPick(e) } })
+                            ArrowPreference(title = e.name, onClick = { onPick(e) })
                         }
                     }
                 }

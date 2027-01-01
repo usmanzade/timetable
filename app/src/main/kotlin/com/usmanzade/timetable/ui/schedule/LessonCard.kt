@@ -23,6 +23,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
@@ -42,10 +43,12 @@ import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 private val HM = DateTimeFormatter.ofPattern("HH:mm")
+
+private const val STAGGER_MS = 70
+private const val MAX_STAGGER_MS = 350
 
 val LocalEntrance = compositionLocalOf { 0 }
 
@@ -54,20 +57,20 @@ val LocalEntrance = compositionLocalOf { 0 }
 fun LessonCard(
     lesson: Lesson,
     index: Int,
-    now: LocalDateTime,
+    running: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tr = LocalTr.current
     val colors = MiuixTheme.colorScheme
     val accent = if (lesson.cancelled) Red else categoryColor(lesson.category)
-    val running = !lesson.cancelled && !lesson.allDay && now >= lesson.startDt && now <= lesson.endDt
 
     val entrance = LocalEntrance.current
     val appear = remember { Animatable(if (entrance == 0) 1f else 0f) }
     LaunchedEffect(Unit) {
         if (entrance != 0) {
-            delay((index * 70L).coerceAtMost(350L))
+            val durationScale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+            delay(((index * STAGGER_MS).coerceAtMost(MAX_STAGGER_MS) * durationScale).toLong())
             appear.animateTo(1f, tween(560, easing = FastOutSlowInEasing))
         }
     }

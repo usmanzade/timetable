@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -57,7 +58,7 @@ import top.yukonga.miuix.kmp.icon.extended.Rename
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private val CARD_HEIGHT = 88.dp
+private val CARD_MIN_HEIGHT = 88.dp
 
 @Composable
 fun FavoritesScreen(bottomInset: Dp, onAdd: () -> Unit, onOpen: () -> Unit) {
@@ -169,7 +170,7 @@ private fun FavoriteRow(
         showIndication = true,
     ) {
         Row(
-            Modifier.fillMaxWidth().height(CARD_HEIGHT).padding(start = 16.dp, end = 6.dp),
+            Modifier.fillMaxWidth().heightIn(min = CARD_MIN_HEIGHT).padding(start = 16.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
