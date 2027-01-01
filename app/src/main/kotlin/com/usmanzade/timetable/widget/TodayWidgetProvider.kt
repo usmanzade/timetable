@@ -14,14 +14,14 @@ import com.usmanzade.timetable.Graph
 import com.usmanzade.timetable.R
 import com.usmanzade.timetable.Tr
 import com.usmanzade.timetable.data.weekMonday
+import com.usmanzade.timetable.locale
 import com.usmanzade.timetable.ui.MainActivity
-import com.usmanzade.timetable.ui.locale
 import com.usmanzade.timetable.work.Scheduler
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import java.time.format.DateTimeFormatter
 
 class TodayWidgetProvider : AppWidgetProvider() {
 

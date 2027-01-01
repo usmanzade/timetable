@@ -13,7 +13,7 @@ import com.usmanzade.timetable.Tr
 import com.usmanzade.timetable.data.Lesson
 import com.usmanzade.timetable.data.Subject
 import com.usmanzade.timetable.data.weekMonday
-import com.usmanzade.timetable.ui.locale
+import com.usmanzade.timetable.locale
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 

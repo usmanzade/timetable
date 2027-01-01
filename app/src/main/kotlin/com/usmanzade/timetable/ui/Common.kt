@@ -24,7 +24,6 @@ import com.usmanzade.timetable.data.Lesson
 import com.usmanzade.timetable.data.LessonCategory
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import java.util.Locale
 
 val LocalTr = staticCompositionLocalOf { Tr(true) }
 
@@ -32,17 +31,9 @@ class EducatorNav(val open: (name: String, lesson: Lesson?) -> Unit)
 
 val LocalEducatorNav = staticCompositionLocalOf<EducatorNav?> { null }
 
-fun Tr.locale(): Locale = if (ru) Locale.forLanguageTag("ru") else Locale.ENGLISH
-
 private const val DARK_LUMINANCE = 0.5f
 private const val DARK_CHIP_LIGHTENING = 0.25f
 private const val LIGHT_CHIP_DARKENING = 0.4f
-
-fun Tr.classCount(count: Int): String = when (count) {
-    0 -> this("Занятий нет", "No classes")
-    1 -> this("Занятий: 1", "1 class")
-    else -> this("Занятий: $count", "$count classes")
-}
 
 @Composable
 fun Chip(text: String, color: Color, modifier: Modifier = Modifier) {

@@ -26,6 +26,9 @@ class ScheduleHolder(private val subject: Subject) {
 
     fun lessonsOn(date: LocalDate): List<Lesson> = weeks[date.weekMonday()]?.get(date).orEmpty()
 
+    fun lessonsFrom(date: LocalDate): List<Lesson> =
+        weeks.values.flatMap { week -> week.filterKeys { it >= date }.values.flatten() }
+
     fun countOn(date: LocalDate): Int = lessonsOn(date).count { !it.cancelled }
 
     fun isLoaded(date: LocalDate): Boolean = weeks.containsKey(date.weekMonday())

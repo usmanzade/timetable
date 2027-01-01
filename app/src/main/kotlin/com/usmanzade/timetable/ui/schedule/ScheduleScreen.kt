@@ -68,17 +68,22 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.usmanzade.timetable.Graph
+import com.usmanzade.timetable.classCount
+import com.usmanzade.timetable.data.Agenda
 import com.usmanzade.timetable.data.CalendarMode
 import com.usmanzade.timetable.data.Lesson
 import com.usmanzade.timetable.data.SpbuTime
 import com.usmanzade.timetable.data.Subject
 import com.usmanzade.timetable.data.weekMonday
+import com.usmanzade.timetable.locale
 import com.usmanzade.timetable.ui.LocalTr
-import com.usmanzade.timetable.ui.classCount
 import com.usmanzade.timetable.ui.isTablet
 import com.usmanzade.timetable.ui.isTwoPane
-import com.usmanzade.timetable.ui.locale
 import com.usmanzade.timetable.work.Scheduler
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import top.yukonga.miuix.kmp.basic.Button
@@ -89,14 +94,11 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Weeks
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.YearMonth
-import java.time.format.DateTimeFormatter
 
 private const val PAGE_HALF = 3650
 private const val PAGE_COUNT = PAGE_HALF * 2 + 1
 private const val CLOCK_TICK_MS = 30_000L
+private const val NEXT_LESSON_KEY = "next"
 
 @Composable
 private fun rememberToday(): LocalDate {
@@ -456,29 +458,38 @@ private fun DayLessons(
 ) {
     val tr = LocalTr.current
     val lessons = holder.lessonsOn(date)
+    val next by remember(holder, date, now) {
+        derivedStateOf {
+            if (date == now.value.toLocalDate()) Agenda.next(holder.lessonsFrom(date), now.value) else null
+        }
+    }
+    val gaps = remember(lessons) { Agenda.gaps(lessons) }
 
     if (lessons.isEmpty()) {
-        Box(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = bottomInset),
-            contentAlignment = Alignment.Center,
-        ) {
-            val loaded = holder.isLoaded(date)
-            if (!loaded && !holder.offline) {
-                InfiniteProgressIndicator(color = MiuixTheme.colorScheme.primary)
-            } else {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        MiuixIcons.Weeks,
-                        contentDescription = null,
-                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.5f),
-                        modifier = Modifier.size(44.dp),
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = if (loaded) tr("Занятий нет", "No classes") else tr("Расписание не загружено", "Timetable isn't loaded"),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        fontSize = 15.sp,
-                    )
+        Column(Modifier.fillMaxSize()) {
+            next?.let { NextLessonCard(it, now.value, onLessonClick) }
+            Box(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = bottomInset),
+                contentAlignment = Alignment.Center,
+            ) {
+                val loaded = holder.isLoaded(date)
+                if (!loaded && !holder.offline) {
+                    InfiniteProgressIndicator(color = MiuixTheme.colorScheme.primary)
+                } else {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            MiuixIcons.Weeks,
+                            contentDescription = null,
+                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.5f),
+                            modifier = Modifier.size(44.dp),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = if (loaded) tr("Занятий нет", "No classes") else tr("Расписание не загружено", "Timetable isn't loaded"),
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            fontSize = 15.sp,
+                        )
+                    }
                 }
             }
         }
@@ -489,10 +500,16 @@ private fun DayLessons(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 4.dp, bottom = bottomInset + 12.dp),
     ) {
+        next?.let { upcoming ->
+            item(key = NEXT_LESSON_KEY) { NextLessonCard(upcoming, now.value, onLessonClick) }
+        }
         items(lessons.size, key = { "${it}_${lessons[it].start}" }) { i ->
             val lesson = lessons[i]
             val running by remember(lesson, now) { derivedStateOf { lesson.isRunning(now.value) } }
-            LessonCard(lesson, index = i, running = running, onClick = { onLessonClick(lesson) })
+            Column {
+                gaps[lesson]?.let { GapLabel(it) }
+                LessonCard(lesson, index = i, running = running, onClick = { onLessonClick(lesson) })
+            }
         }
     }
 }

@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.usmanzade.timetable.data.Lesson
+import com.usmanzade.timetable.locale
 import com.usmanzade.timetable.ui.Chip
 import com.usmanzade.timetable.ui.LocalEducatorNav
 import com.usmanzade.timetable.ui.LocalTr
@@ -29,14 +30,13 @@ import com.usmanzade.timetable.ui.Orange
 import com.usmanzade.timetable.ui.Red
 import com.usmanzade.timetable.ui.categoryColor
 import com.usmanzade.timetable.ui.isMappable
-import com.usmanzade.timetable.ui.locale
 import com.usmanzade.timetable.ui.openMap
+import java.time.format.DateTimeFormatter
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
