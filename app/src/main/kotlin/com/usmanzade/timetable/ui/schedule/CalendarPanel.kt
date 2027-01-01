@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.usmanzade.timetable.data.CalendarMode
+import com.usmanzade.timetable.data.SpbuTime
 import com.usmanzade.timetable.data.weekMonday
 import com.usmanzade.timetable.ui.LocalTr
 import com.usmanzade.timetable.ui.locale
@@ -106,7 +107,7 @@ fun CalendarPanel(
 ) {
     val tr = LocalTr.current
     val locale = tr.locale()
-    val today = LocalDate.now()
+    val today = SpbuTime.today()
     val scope = rememberCoroutineScope()
 
     fun shift(dir: Int) {

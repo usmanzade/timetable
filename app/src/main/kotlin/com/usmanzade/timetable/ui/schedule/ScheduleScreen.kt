@@ -43,6 +43,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -64,9 +65,11 @@ import com.usmanzade.timetable.Graph
 import com.usmanzade.timetable.data.CalendarMode
 import com.usmanzade.timetable.data.Lesson
 import com.usmanzade.timetable.data.Subject
+import com.usmanzade.timetable.data.SpbuTime
 import com.usmanzade.timetable.data.weekMonday
 import com.usmanzade.timetable.ui.LocalTr
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
@@ -90,8 +93,8 @@ fun ScheduleScreen(bottomInset: androidx.compose.ui.unit.Dp, onAdd: () -> Unit) 
     val subject = favorites.firstOrNull { it.key == activeKey } ?: favorites.firstOrNull()
 
     var refreshTick by remember { mutableIntStateOf(0) }
-    var selected by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
-    val today = LocalDate.now()
+    var selected by rememberSaveable { mutableStateOf(SpbuTime.today().toString()) }
+    val today = SpbuTime.today()
 
     Column(Modifier.fillMaxSize()) {
         ScheduleTopBar(
@@ -129,8 +132,8 @@ fun EducatorPreviewScreen(subject: Subject, onClose: () -> Unit, bottomInset: an
     val shown = saved ?: subject
 
     var refreshTick by remember { mutableIntStateOf(0) }
-    var selected by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
-    val today = LocalDate.now()
+    var selected by rememberSaveable { mutableStateOf(SpbuTime.today().toString()) }
+    val today = SpbuTime.today()
 
     Column(Modifier.fillMaxSize()) {
         PreviewTopBar(
@@ -358,7 +361,7 @@ private fun LessonsPager(
     bottomInset: androidx.compose.ui.unit.Dp,
     onLessonClick: (Lesson) -> Unit,
 ) {
-    val base = remember { LocalDate.now().minusDays(PAGE_HALF.toLong()) }
+    val base = remember { SpbuTime.today().minusDays(PAGE_HALF.toLong()) }
     fun pageOf(d: LocalDate) = (d.toEpochDay() - base.toEpochDay()).toInt().coerceIn(0, PAGE_COUNT - 1)
 
     val pager = rememberPagerState(initialPage = pageOf(selected), pageCount = { PAGE_COUNT })
@@ -376,17 +379,19 @@ private fun LessonsPager(
         }
     }
 
+    val currentSelected by rememberUpdatedState(selected)
+    val currentOnSelect by rememberUpdatedState(onSelect)
     LaunchedEffect(pager) {
-        snapshotFlow { pager.settledPage }.collect { page ->
-            val d = base.plusDays(page.toLong())
-            if (d != selected) onSelect(d)
+        snapshotFlow { pager.settledPage }.drop(1).collect { page ->
+            val settled = base.plusDays(page.toLong())
+            if (settled != currentSelected) currentOnSelect(settled)
         }
     }
 
-    val now by produceState(LocalDateTime.now()) {
+    val now by produceState(SpbuTime.now()) {
         while (true) {
             delay(30_000)
-            value = LocalDateTime.now()
+            value = SpbuTime.now()
         }
     }
 
@@ -423,7 +428,8 @@ private fun DayLessons(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = bottomInset),
             contentAlignment = Alignment.Center,
         ) {
-            if (!holder.isLoaded(date) && holder.loading > 0) {
+            val loaded = holder.isLoaded(date)
+            if (!loaded && !holder.offline) {
                 InfiniteProgressIndicator(color = MiuixTheme.colorScheme.primary)
             } else {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -435,7 +441,7 @@ private fun DayLessons(
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = tr("Занятий нет", "No classes"),
+                        text = if (loaded) tr("Занятий нет", "No classes") else tr("Расписание не загружено", "Timetable isn't loaded"),
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         fontSize = 15.sp,
                     )

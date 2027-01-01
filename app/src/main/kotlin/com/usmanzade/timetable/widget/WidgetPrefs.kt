@@ -3,6 +3,7 @@ package com.usmanzade.timetable.widget
 import android.content.Context
 import com.usmanzade.timetable.Graph
 import com.usmanzade.timetable.data.Subject
+import com.usmanzade.timetable.data.SpbuTime
 import com.usmanzade.timetable.data.weekMonday
 import java.time.LocalDate
 
@@ -36,7 +37,7 @@ object WidgetPrefs {
     }
 
     fun range(state: State): Pair<LocalDate, LocalDate> {
-        val today = LocalDate.now()
+        val today = SpbuTime.today()
         return if (state.week) {
             val m = today.weekMonday().plusWeeks(state.offset.toLong())
             m to m.plusDays(6)
